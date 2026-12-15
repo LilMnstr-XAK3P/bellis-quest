@@ -1,0 +1,26 @@
+# Belli’s Quest
+
+[Play Belli’s Quest](https://lilmnstr-xak3p.github.io/dean-bell-game/)
+
+Help Belli cross nine sky courses, collect silver bells, and defeat Demon Bell. Ring the Platinum Bell at the end of each level to move on.
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | WASD or arrow keys | Left stick |
+| Jump | Space | Jump |
+| Ring | X | Ring |
+| Pause | P or Escape | Pause button |
+| Skip a cutscene | Space, Enter, or Escape | Skip |
+
+Choose Assist, Normal, or Hard on the title screen or while paused. The tutorial teaches the power-ups through ten playable challenges.
+
+## Updating the game
+
+The game, artwork, music, and cutscenes are all in `index.html`. Open it in a browser to play locally. No build or package installation is needed.
+
+1. Edit `index.html` and refresh the local browser tab to try the change.
+2. Test the affected part of the game. Check keyboard and touch controls when changing the interface.
+3. Commit the tested changes and push them to `main`. GitHub Pages publishes from the root of that branch.
+4. Check the deployment in [Actions](https://github.com/LilMnstr-XAK3P/dean-bell-game/actions) and open the play link above to verify the update.

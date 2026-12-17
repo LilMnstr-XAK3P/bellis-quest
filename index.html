@@ -544,7 +544,10 @@ function respawn(){
  for(let p of lands)if(p.z>spawn.z+2&&!p.checkpoint){p.active=false;p.climbed=false}
  hazardTime=0;
  for(let p of [...lands,...ledges])if(p.special==='crumble')p.fall=0;
- for(let q of trials)if(q.passed){q.target.active=true;q.pickup.used=true}
+ for(let q of trials){
+ if(q.passed){q.target.active=true;q.pickup.used=true}
+ else resetTrial(q)
+ }
  fx=[];toastTime=0;
  player={...spawn,power:null,shield:false,size:1,extra:0,flap:0,turn:0,land:0,hurt:0,air:0,vy:0,ground:true,grace:.1,cd:0,immune:1.3,walk:0};mode='play';modeTime=0;notes=[];jumpBuffer=ringBuffer=0}
 function reset(){lives=3;score=0;level(-1)}
@@ -693,12 +696,17 @@ function checkTrial(q,p){
  retryTrial(q);return
  }
  q.passed=q.target.active=true;
+ // Never send Belli back across a gap whose quiz bell is already spent.
+ spawn={x:q.target.x,y:q.target.y,z:q.target.z};
  if(q.type==='god'){p.power=null;p.extra=0}
  burst(p,'#91ffb9',1.4);chord(659,784,1047);say('Passed!  '+q.number+' / 10')
 }
-function retryTrial(q){
+function resetTrial(q){
  Object.assign(q,{lit:false,absorbed:false,jumped:false,started:false,flaps:0});
  q.pickup.used=false;q.base.climbed=false;
+}
+function retryTrial(q){
+ resetTrial(q);
  Object.assign(player,{x:q.base.x,z:q.base.z-4,y:q.base.y,vy:0,ground:true,air:0,extra:0,power:null,shield:false,size:q.type==='normal'?sizes.small:1,grace:.11,immune:0,hurt:0,cd:0});
  cam={x:player.x,y:player.y,z:player.z};jumpBuffer=ringBuffer=0;
  say('Try again • '+powers[q.type][0]+' Bell')

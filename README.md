@@ -11,6 +11,7 @@ Help Belli cross nine sky courses, collect silver bells, and defeat Demon Bell. 
 | Move | WASD or arrow keys | Left stick |
 | Jump | Space | Jump |
 | Ring | X | Ring |
+| Mute or unmute all sounds | Q | Speaker button |
 | Pause | P or Escape | Pause button |
 | Skip a cutscene | Space, Enter, or Escape | Skip |
 

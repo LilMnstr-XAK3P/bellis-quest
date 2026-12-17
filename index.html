@@ -53,7 +53,7 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 </section>
 <button id="skip" hidden>Skip ›</button>
 <canvas aria-label="Belli's Quest. Move with WASD or arrows, Space to jump, X to ring, P to pause."></canvas>
-<nav><button id="sound" aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z"/><path id="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><button id="pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></nav>
+<nav><button id="sound" aria-label="Mute all sounds" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z"/><path id="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><button id="pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></nav>
 <footer><kbd>W A S D</kbd> or <kbd>← ↑ ↓ →</kbd><b>Move</b><kbd>Space</kbd><b>Jump</b><kbd>X</kbd> Ring</footer>
 <div id="touch"><div id="pad"><div id="stick"></div></div><div><button id="jump">Jump</button><button id="ring">Ring</button></div></div>
 </main>
@@ -110,11 +110,32 @@ function bell(type,t=0,walk=0){
  else if(type==='echo')label('♫',0,-6,20);
  else{star(0,-6,goal?10:7,goal?'#ffb32a':'#86a6ce');star(0,-6,4,'white')}
 }
-let ac,muted=false;
-function unlock(){if(!muted){ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}}
+let ac,output,muted=false;
+const muteKey='bellisQuest.muted';
+try{muted=localStorage.getItem(muteKey)==='true'}catch{}
+function unlock(){
+ if(muted)return;
+ ac??=new AudioContext();
+ if(!output){output=ac.createGain();output.connect(ac.destination)}
+ if(ac.state==='suspended')ac.resume()
+}
+function showSoundState(){
+ $('sound').setAttribute('aria-pressed',String(muted));
+ $('sound').title=(muted?'Unmute':'Mute')+' all sounds (Q)';
+ $('waves').setAttribute('d',muted?'M16 9l6 6m0 -6l-6 6':'M16 8q4 4 0 8M19 4q8 8 0 16')
+}
+function toggleSound(){
+ muted=!muted;
+ if(muted){
+  // Leave previously scheduled notes disconnected even after a quick unmute.
+  output?.disconnect();output=null;filmBus=null
+ }else{unlock();tone(784)}
+ try{localStorage.setItem(muteKey,String(muted))}catch{}
+ showSoundState()
+}
 function tone(n,len=.35,delay=0,g=.09){
  if(muted||!ac)return;let o=ac.createOscillator(),v=ac.createGain(),a=ac.currentTime+delay;
- o.frequency.value=n;v.gain.setValueAtTime(g,a);v.gain.exponentialRampToValueAtTime(.0001,a+len);o.connect(v).connect(['intro','home'].includes(mode)?openingAudio():ac.destination);o.start(a);o.stop(a+len)
+ o.frequency.value=n;v.gain.setValueAtTime(g,a);v.gain.exponentialRampToValueAtTime(.0001,a+len);o.connect(v).connect(['intro','home'].includes(mode)?openingAudio():output);o.start(a);o.stop(a+len)
 }
 function chord(...ns){ns.forEach((n,i)=>tone(n,.64,i*.09))}
 const stages=['Chime Meadow','Breezy Beltway','Blossom Drift','Frost Chimes','Sunset Chorus','Clockwork Walk','Lantern Lake','Crumble Clouds','Demon’s Belfry'];
@@ -426,7 +447,7 @@ function level(n){
  marker.zone={start:marker.z,end:z+4,angle:.3};cameraZones.push(marker.zone);
  teach('retry','Death resets powers and enemies','Keep collected silver. Lose all lives to retry a level.');
  teach('difficulty','PAUSE to change difficulty','Assist gives endless lives. Hard speeds hazards.');
- teach('modes','Normal starts with three lives','No time limit. Use the speaker to toggle sound.');
+ teach('modes','Normal starts with three lives','No time limit. Speaker or Q mutes all sounds.');
  teach('boss','Demon Bell • level 9','RING to clear notes and hit him seven times.');
  let goal=teach('end','Ring the Platinum Bell','RING near the white bell to finish.',12);
  add(goal,'platinum',0,1.2);
@@ -1832,7 +1853,7 @@ function drawObject(o){
 let filmCamera=null, cueIndex=0;
 let filmBus=null,windBuffer=null;
 function openingAudio(){
- if(!filmBus){filmBus=ac.createGain();filmBus.connect(ac.destination)}
+ if(!filmBus){filmBus=ac.createGain();filmBus.connect(output)}
  return filmBus
 }
 function silenceFilm(){
@@ -2691,6 +2712,7 @@ $('start').onclick=()=>{begin();$('start').blur()};
 for(let id of Object.keys(difficulties))$(id).onclick=()=>{setDifficulty(id);$(id).blur()};
 $('skip').onclick=()=>mode==='home'?finishHome():finishOpening();
 function act(code){
+ if(code==='KeyQ'){toggleSound();return}
  if(mode==='home'){if(['Escape','Space','Enter'].includes(code))finishHome();return}
  if(mode==='intro'){if(['Escape','Space','Enter'].includes(code))finishOpening();return}
  if(mode==='title'||mode==='pause'){
@@ -2709,7 +2731,8 @@ onblur=()=>{if(mode==='play')toggle();pressed={}};
 document.addEventListener('pointerdown',unlock);
 canvas.onpointerdown=proceed;
 $('pause').onclick=()=>{toggle();$('pause').blur()};
-$('sound').onclick=()=>{muted=!muted;if(muted)silenceFilm();$('waves').setAttribute('d',muted?'M16 9l6 6m0 -6l-6 6':'M16 8q4 4 0 8M19 4q8 8 0 16');unlock();tone(784);$('sound').blur()};
+showSoundState();
+$('sound').onclick=()=>{toggleSound();$('sound').blur()};
 $('jump').onpointerdown=()=>act('Space');$('ring').onpointerdown=()=>act('KeyX');
 let pad=$('pad');
 function moveStick(e){let b=pad.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,l=max(34,hypot(x,y));joy=[x/l,-y/l];$('stick').style.transform='translate('+x/l*34+'px,'+y/l*34+'px)'}

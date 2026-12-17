@@ -21,7 +21,7 @@ Choose Assist, Normal, or Hard on the title screen or while paused. The tutorial
 
 Choose **Continue** to start at your last flag, passed tutorial quiz, or level start. The game saves progress, lives, collected bells, difficulty and outfits in this browser on this device. Power-ups and enemies reset when you continue. Clearing the site's data removes the save.
 
-Open **Shop** on the title or pause screen. Preview costumes and colors, then equip them separately. All four seasonal costumes are free year-round. Spending silver bells leaves your quest score and extra-life progress intact. **New game** restarts the quest and keeps your balance and wardrobe.
+Open **Shop** on the title or pause screen. Tap Belli in the preview to rotate the 3D model. Equip costumes and colors separately. All four seasonal costumes are free year-round. Spending silver bells leaves your quest score and extra-life progress intact. **New game** restarts the quest and keeps your balance and wardrobe.
 
 ## Updating the game
 

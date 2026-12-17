@@ -64,7 +64,7 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 #balance{background:#e0eeff;border:2px solid;border-radius:20px;padding:6px 10px;font-size:14px}
 #store #done{width:40px;font-size:24px}
 #showcase{margin:12px 0;background:#a6e4ff;border:3px solid;border-radius:20px;justify-content:center;min-height:120px}
-#preview{width:min(37vw,170px);height:auto}
+#preview{cursor:pointer;width:min(37vw,170px);height:auto}
 #showcase div{width:53%;padding:6px}
 #itemName{display:block;font-size:clamp(16px,4vw,23px);margin-bottom:5px}
 #store #buy{width:100%;background:#ffcf43;margin:9px auto 4px}
@@ -108,7 +108,7 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 <dialog id="store" aria-labelledby="storeTitle">
 <header><h2 id="storeTitle">Belli’s Shop</h2><span id="balance"></span><button id="done" aria-label="Close shop">×</button></header>
 <div id="showcase">
-<canvas id="preview" width="340" height="280" aria-label="Outfit preview"></canvas>
+<canvas id="preview" width="340" height="280" aria-label="Turn outfit preview" role="button" tabindex="0" title="Turn Belli"></canvas>
 <div><strong id="itemName"></strong><small id="detail"></small><button id="buy"></button></div>
 </div>
 <div id="tabs"><button id="costumes">Costumes</button><button id="colors">Colors</button></div>
@@ -1838,6 +1838,111 @@ function blinkFrame(){
  let phase=t%4.9,d=min(abs(phase-1.95),abs(phase-4.27),abs(phase-4.54));
  return d<.048?2:d<.085?1:0
 }
+// Each costume has its own silhouette. The shared face sits on the front of the head.
+function costumeBody(id,color){
+ return mesh('outfit'+id+'-'+color,(lathe,ball,solid,vertex,face)=>{
+ const [,,a,b,h]=colors[color],paint=[a,a,b,b,b,b,a,h,h,a];
+ const white='#fff9ec',ice='#bdd9ed',red='#ed3653',wine='#9b2448',gold='#ffcd39',leaf='#1dad75';
+ function shape(rows,paints,n=16){lathe(0,0,0,rows,paints,n)}
+ function band(y,r,t,c){shape([[y,0],[y,r],[y+t,r],[y+t,0]],[ink,c,c])}
+ function gem(x,y,z,r,c){solid([[x,y+r],[x+r*.73,y],[x,y-r],[x-r*.73,y]],z,.024,c,ink)}
+ function around(n,fn){
+ for(let i=0;i<n;i++){let angle=tau*i/n;fn(sin(angle),-cos(angle),i)}
+ }
+ if(id===3){
+ // Eight squash lobes wrap around a broad, flattened pumpkin.
+ ball(0,0,0,.397,.353,.397,paint,16);
+ around(8,(x,z,i)=>ball(.277*x,0,.277*z,.201,.355,.201,i%2?[a,b,b,a]:[a,b,a,h],10));
+ for(let d of [-1,1])solid([[0,.29],[d*.34,.22],[d*.45,.32],[d*.28,.39]],-.115,.2,leaf,'#14734c');
+ return
+ }
+ let round=id===4||id===5;
+ shape([[-.19,0],[-.15,.29],[-.065,round?.365:.35],[.1,round?.35:.335],[.24,.294],[.34,.17],[.36,0]],[b,paint,paint,paint,paint,h],20);
+ if(id===1){
+ // A skirt of overlapping petals and pointed leaves.
+ shape([[-.32,0],[-.32,.44],[-.13,.31],[-.12,0]],['#126846',leaf,leaf]);
+ around(10,(x,z,i)=>{
+ ball(.392*x,-.272,.392*z,.139,.128,.139,i%2?'#ff75a6':'#ffb9d4');
+ ball(.337*x,-.156,.337*z,.106,.067,.106,i%2?leaf:'#69df87')
+ });
+ ball(0,-.19,-.459,.063,.064,.035,gold)
+ }else if(id===2){
+ // A striped, hollow life preserver with a rope around its equator.
+ shape([[-.36,0],[-.36,.32],[-.15,.31]],[ink,'#3098d9']);
+ let prev;
+ for(let j=0;j<=8;j++){
+ let u=tau*j/8,r=.429+.137*cos(u),y=-.21+.136*sin(u);
+ if(prev)shape([prev,[y,r]],[[red,white,white,red,red,white,white,red,red,white,white,red,red,white,white,red]]);
+ prev=[y,r]
+ }
+ band(-.225,.569,.025,'#f4c66a')
+ }else if(id===4){
+ ball(0,-.238,0,.438,.201,.438,[white,ice,ice,white],16);
+ band(-.188,.404,.092,[red,wine,wine,red]);
+ solid([[.165,-.136],[.29,-.135],[.405,-.333],[.282,-.39]],-.383,.07,red,wine);
+ for(let y of [-.242,-.335])ball(0,y,-.44,.033,.033,.027,ink);
+ for(let d of [-1,1]){
+ ball(d*.436,-.21,0,.115,.121,.121,red);
+ ball(d*.432,-.178,-.096,.054,.063,.044,wine)
+ }
+ }else if(id===5){
+ // A curling striped tail, whiskers, paws and a little collar bell.
+ ball(0,-.226,0,.354,.185,.35,paint,14);
+ ball(0,-.26,-.28,.208,.126,.102,white);
+ band(-.184,.371,.065,red);
+ ball(0,-.209,-.39,.069,.071,.061,gold);
+ for(let d of [-1,1]){
+ for(let y of [-.041,.011])solid([[.249*d,y],[.483*d,y*2+.02],[.25*d,y-.019]],-.295,.018,ink,ink);
+ ball(.325*d,-.286,-.147,.095,.094,.11,white)
+ }
+ for(let j=0;j<=10;j++){
+ let u=j*.258;
+ ball(.12+.45*sin(u),-.32+.22*(1-cos(u)),.29+.13*sin(u),.081,.081,.085,j>8?white:j%4<2?b:a,6)
+ }
+ }else if(id===6){
+ shape([[-.395,0],[-.395,.372],[-.34,.42],[-.128,.36],[-.128,0]],[ink,ice,[white,ice,ice,white],white]);
+ band(-.17,.375,.056,red);
+ for(let d of [-1,1]){
+ ball(.425*d,-.235,0,.107,.129,.147,white);
+ for(let y of [-.24,-.329])ball(d*.1,y,-.402,.027,.027,.024,ink)
+ }
+ for(let d of [-1,1])solid([[0,-.14],[.14*d,-.238],[.065*d,-.31],[0,-.182]],.39,.026,red,red);
+ solid([[0,-.14],[.1,-.206],[0,-.244],[-.094,-.206]],-.427,.023,red,wine)
+ }else{
+ let royal=id===8,cloth=royal?'#c52c55':'#553996',shadow=royal?'#831c45':'#2e225b';
+ shape([[-.407,0],[-.407,.517],[-.362,.507],[-.141,.336],[-.141,0]],[ink,gold,[cloth,shadow,shadow,cloth],cloth]);
+ // A cape flares out behind the shoulders, with a gold hem on the back.
+ lathe(0,0,.22,[[-.39,0],[-.39,.598],[-.345,.581],[-.078,.355],[-.08,0]],[ink,gold,[cloth,shadow,cloth,shadow],cloth],16,1,.59);
+ if(royal)around(14,(x,z,i)=>{
+ ball(.37*x,-.164,.37*z,.097,.079,.097,white,6);
+ if(i%2)ball(.463*x,-.167,.463*z,.02,.025,.02,ink,5)
+ });
+ else for(let d of [-1,1]){
+ solid([[.23*d,-.147],[.516*d,.091],[.454*d,-.199],[.325*d,-.261]],.034,.133,cloth,shadow);
+ for(let i=0;i<3;i++)gem((.21+i*.065)*d,-.31+i*.051,-.407,.032,gold)
+ }
+ gem(0,-.194,-.479,.089,gold);gem(0,-.194,-.489,.054,royal?'#45dcfc':'#ff729f');
+ // Set the back crest flush against the sloping cape.
+ for(let [r,c,depth] of [[.112,gold,.001],[.062,royal?'#45dcfc':'#ff729f',.01]]){
+ let pts=[[0,-.24+r],[r*.72,-.24],[0,-.24-r],[-r*.72,-.24]];
+ for(let i=0;i<4;i++){
+ let pair=[pts[i],pts[(i+1)%4]];
+ let tri=[[0,-.24],...pair].map(([x,y])=>vertex(x,y,.518+depth-.5*(y+.24)));
+ face(tri,c,true)
+ }
+ }
+ }
+ })
+}
+function costumeBoot(id=profile.costumes){
+ if(!id)return scenery('boot');
+ return mesh('shoes'+id,(_,ball)=>{
+ let color=['','#199966','#2787bc','#754329','#bf2446','#fff6e5','#382b38','#3e276c','#d58d20'][id];
+ ball(0,0,0,.158,.108,.21,color,9);
+ if(id===5)for(let i=-1;i<=1;i++)ball(.075*i,.014,-.155,.052,.056,.061,'#ffadc5',6);
+ else ball(0,-.066,0,.162,.046,.212,id===4||id===2?'#f5fbff':ink,9)
+ })
+}
 function headwear(id){
  return mesh('hat'+id,(lathe,ball,solid)=>{
  const band=(h,r,paint)=>lathe(0,h,0,[[0,0],[0,r],[.066,r],[.066,0]],[ink,paint,paint],16);
@@ -1853,9 +1958,7 @@ function headwear(id){
  band(.26,.56,'#f0aa38');band(.31,.33,red);
  lathe(0,.37,0,[[0,.32],[.17,.27],[.22,0]],['#ffe68d','#fff3ae'],16)
  }else if(id===3){
- for(let i=0;i<8;i++)ball(.2*cos(i*pi/4),.407,.2*sin(i*pi/4),.16,.19,.16,i%2?'#ff762a':'#ff9f25');
- ball(0,.607,0,.058,.12,.06,green);
- for(let d of [-1,1])solid([[.16*d,.402],[.04*d,.402],[.105*d,.49]],-.36,.03,ink,ink)
+ lathe(0,.305,0,[[0,.091],[.151,.059,.03],[.235,.063,.091],[.235,0,.091]],['#42834b','#6ea43a','#94c03e'],8)
  }else if(id===4){
  lathe(0,.29,0,[[0,.33],[.19,.28],[.36,.05,.095]],['#dc3751',red],16);
  band(.25,.365,white);ball(.095,.69,0,.107,.107,.107,white)
@@ -1886,11 +1989,16 @@ function combineMesh(body,part){
 function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=profile){
  let key='actor'+look.colors+'-'+look.costumes+'-'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
  if(!meshes.has(key)){
- let body=triangle?triangleBody():shell('hero',look.colors),face=hurt?mesh('wince',(lathe,ball,solid)=>{
+ let body=triangle?triangleBody():look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
+ let face=hurt?mesh('wince',(lathe,ball,solid)=>{
  for(let i of [-1,1])solid([[.19,.13],[.07,.064],[.19,-.002],[.19,.038],[.135,.064],[.19,.09]].map(([u,v])=>[u*i,v]),-.356,.024,ink,ink);
  ball(0,-.06,-.36,.055,.056,.03,ink)
  }):features('hero',blink,mouth);
  if(triangle)face={...face,vertices:face.vertices.map(([x,y,z])=>[x*.86,y-.054,z+.265])};
+ else if(look.costumes){
+ let depth=look.costumes===3?.144:[4,5].includes(look.costumes)?.025:.008;
+ face={...face,vertices:face.vertices.map(([x,y,z])=>[x,y+.02,z-depth])}
+ }
  let actor=combineMesh(body,face);
  if(look.costumes&&!triangle)actor=combineMesh(actor,headwear(look.costumes));
  meshes.set(key,actor)
@@ -1966,7 +2074,7 @@ function drawBelli(p){
  let u=side*cos(roll)-(up-.9)*sin(roll);
  up=.9+side*sin(roll)+(up-.9)*cos(roll);side=u
  }
- model(scenery('boot'),x+scale*(side*cos(yaw)+forward*sin(yaw)),y+scale*up,z+scale*(side*sin(yaw)-forward*cos(yaw)),1.49*scale,yaw,jump*i*.55,flipping?roll:0)
+ model(costumeBoot(),x+scale*(side*cos(yaw)+forward*sin(yaw)),y+scale*up,z+scale*(side*sin(yaw)-forward*cos(yaw)),1.49*scale,yaw,jump*i*.55,flipping?roll:0)
  }
  model(actorMesh(hurt>0||dead,hasMain(p,'triangle')),x,y+lift,z,1.58*scale,yaw,tilt,roll,stretch,celebrating?victory.strike:0);
  wings(true);
@@ -2189,7 +2297,7 @@ function filmBelli(y,z,blink,lean,roll,kick,seat=0,stretch=1,mouth=openingMouth(
  let diving=mode==='home'&&modeTime>=3.5&&modeTime<10;
  let dx=.36*side,dy=-.73-.18*seat+.1*side*kick;
 
- model(scenery('boot'),dx*cos(roll)-dy*sin(roll),y+(dx*sin(roll)+dy*cos(roll))*(diving?cos(lean):1),z-.32-.35*seat+(diving?(dx*sin(roll)+dy*cos(roll))*sin(lean):0),1.5,0,.26*side*kick+(diving?lean:0))
+ model(costumeBoot(),dx*cos(roll)-dy*sin(roll),y+(dx*sin(roll)+dy*cos(roll))*(diving?cos(lean):1),z-.32-.35*seat+(diving?(dx*sin(roll)+dy*cos(roll))*sin(lean):0),1.5,0,.26*side*kick+(diving?lean:0))
  }
  model(actorMesh(false,false,blink,mouth),0,y,z,1.58,0,lean,roll,stretch)
 }
@@ -2947,7 +3055,9 @@ function proceed(){
  if(modeTime>.28){if(mode==='clear')level(stage+1);else if(mode==='over'){let earned=credited;score=bank;lives=3;level(stage);credited=earned}else if(mode==='win'){reset();mode='title';syncScreen()}}
 }
 const store=$('store');
-let category='costumes',selection=0;
+let category='costumes',selection=0,previewYaw=-.22;
+$('preview').onkeydown=e=>{if(['Enter','Space'].includes(e.code)){e.preventDefault();$('preview').click()}};
+$('preview').onclick=()=>{previewYaw+=pi/2;preview()};
 function preview(){
  let original=c;
  try{
@@ -2955,12 +3065,12 @@ function preview(){
  titleView={cx:170,cy:246,k:1.14};
  oval(170,245,86,13,'#20314c30');
  let look={...profile,[category]:selection};
- model(actorMesh(false,false,0,0,look),0,.91,0,1.58,-.22,.14);
- for(let side of [-1,1])model(scenery('boot'),.36*side,.15,-.25,1.49,-.22)
+ for(let side of [-1,1])model(costumeBoot(look.costumes),.36*side*cos(previewYaw)+.25*sin(previewYaw),.15,.36*side*sin(previewYaw)-.25*cos(previewYaw),1.49,previewYaw);
+ model(actorMesh(false,false,0,0,look),0,.91,0,1.58,previewYaw,.14)
  }finally{titleView=null;c=original}
 }
 function renderShop(tab=category,i=profile[tab]){
- category=tab;selection=i;
+ category=tab;selection=i;previewYaw=-.22;
  let list=tab==='colors'?colors:costumes;
  let owned=n=>!list[n][1]||profile.owned.includes(tab+n);
  let [name,price,,season]=list[i],wearing=profile[tab]===i;
@@ -2969,7 +3079,7 @@ function renderShop(tab=category,i=profile[tab]){
  $('detail').textContent=tab==='costumes'&&season?season+' • Free all year':owned(i)?'In your collection':price+' silver bells';
  $('buy').disabled=wearing||(!owned(i)&&price>profile.wallet);
  $('buy').textContent=wearing?'Equipped':owned(i)?'Equip':price>profile.wallet?'Need '+(price-profile.wallet)+' more':'Buy & equip';
- $('saveInfo').textContent=canSave?'Saved on this browser • Mix any costume and color.':'Browser storage unavailable. Changes only last this session.';
+ $('saveInfo').textContent=canSave?'Saved on this browser • Tap Belli to turn around.':'Browser storage unavailable. Changes only last this session.';
  for(let id of ['costumes','colors'])$(id).setAttribute('aria-pressed',String(tab===id));
  let shelf=$('shelf');shelf.replaceChildren();
  list.forEach(([label,cost,icon,season],n)=>{

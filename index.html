@@ -51,6 +51,43 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 #courses button:is(:focus-visible,:hover),#back{background:#ffcf43}
 #courses,#courses *{touch-action:pan-y}
 @media(max-height:450px){#courses{padding:8px 12px}#courses h2{font-size:19px;margin:0}#choices{gap:6px;margin:7px 0}#courses button{height:29px;font-size:13px;border-width:2px}}
+#extras{position:absolute;left:2.3vw;top:3vh;display:none;gap:8px}
+.title #extras,.paused #extras{display:flex}
+#extras button{width:auto;padding:0 15px;font-size:clamp(13px,2vw,17px)}
+#store{background:#fff9e6;border:4px solid #20314c;border-radius:26px;color:#20314c;box-shadow:0 6px #20314c;padding:16px;width:min(96vw,620px);max-height:94dvh;text-align:center}
+#store::backdrop{background:#102945ae}
+#store,#store *{touch-action:pan-y}
+#store header,#tabs,#showcase{display:flex;align-items:center;gap:8px}
+#store header{justify-content:space-between}
+#store h2{margin:0;font-size:clamp(19px,4vw,26px)}
+#store button{font-size:15px;height:40px;border-width:2px;box-shadow:0 3px #20314c}
+#balance{background:#e0eeff;border:2px solid;border-radius:20px;padding:6px 10px;font-size:14px}
+#store #done{width:40px;font-size:24px}
+#showcase{margin:12px 0;background:#a6e4ff;border:3px solid;border-radius:20px;justify-content:center;min-height:120px}
+#preview{width:min(37vw,170px);height:auto}
+#showcase div{width:53%;padding:6px}
+#itemName{display:block;font-size:clamp(16px,4vw,23px);margin-bottom:5px}
+#store #buy{width:100%;background:#ffcf43;margin:9px auto 4px}
+#store #buy:disabled{background:#e6f5ff;cursor:default}
+#tabs button{flex:1}
+#tabs [aria-pressed=true]{background:#6fe1b0}
+#shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:13px 0 6px}
+#store #shelf button{width:100%;height:59px;border-radius:13px;grid-template-columns:auto 1fr;gap:4px;padding:4px 6px;font-size:14px;line-height:1.12}
+#shelf button[aria-pressed=true]{background:#ffe690}
+#shelf small{display:block;font-size:12px;margin-top:3px}
+#shelf i{width:23px;height:23px;border-radius:50%;border:2px solid}
+#shelf em{font:23px sans-serif}
+#saveInfo{font-size:12px;margin-top:13px}
+@media(max-width:520px){
+ #store{padding:11px}#shelf{grid-template-columns:repeat(2,1fr)}
+ #store #shelf button{height:50px;font-size:13px}
+ #extras button{padding:0 9px;height:36px}
+ #store #buy{font-size:13px}#balance{font-size:12px}
+}
+@media(max-height:540px){
+ #store{padding:8px}#preview{width:110px}#showcase{min-height:0}
+ #store #shelf button{height:46px}#extras button{height:32px}
+}
 </style></head><body class="title">
 <main>
 <section id="menu" aria-label="Game menu">
@@ -67,6 +104,17 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 <nav><button id="sound" aria-label="Mute all sounds" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z"/><path id="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><button id="pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></nav>
 <footer><kbd>W A S D</kbd> or <kbd>← ↑ ↓ →</kbd><b>Move</b><kbd>Space</kbd><b>Jump</b><kbd>X</kbd> Ring</footer>
 <div id="touch"><div id="pad"><div id="stick"></div></div><div><button id="jump">Jump</button><button id="ring">Ring</button></div></div>
+<div id="extras"><button id="shop">Shop</button><button id="fresh" hidden>New game</button></div>
+<dialog id="store" aria-labelledby="storeTitle">
+<header><h2 id="storeTitle">Belli’s Shop</h2><span id="balance"></span><button id="done" aria-label="Close shop">×</button></header>
+<div id="showcase">
+<canvas id="preview" width="340" height="280" aria-label="Outfit preview"></canvas>
+<div><strong id="itemName"></strong><small id="detail"></small><button id="buy"></button></div>
+</div>
+<div id="tabs"><button id="costumes">Costumes</button><button id="colors">Colors</button></div>
+<div id="shelf"></div>
+<div id="saveInfo" role="status"></div>
+</dialog>
 <dialog id="courses" aria-labelledby="courseTitle">
 <h2 id="courseTitle">Level Select</h2>
 <small>Choose a level to start fresh with 3 lives.</small>
@@ -77,7 +125,9 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 <div id="credit"><strong>© 2026 Creative idea and design by Coolby. All rights reserved. Design, code and content may not be copied or reused without the author's permission.</strong></div>
 <script>
 'use strict';
-const canvas=document.querySelector('canvas'), c=canvas.getContext('2d'), $=id=>document.getElementById(id),
+const canvas=document.querySelector('canvas');
+let c=canvas.getContext('2d');
+const $=id=>document.getElementById(id),
 ink='#20314c',cream='#fff9e6',pi=Math.PI,tau=pi*2,{sin,cos,abs,max,min,hypot}=Math;
 let W,H,F,S;
 function resize(){
@@ -163,6 +213,66 @@ const difficulties={
  normal:'Standard hazards and classic boss attacks',
  hard:'25% faster hazards, shorter protection and more notes'
 };
+// Keep the wallet independent of the quest score and its 25-bell life rewards.
+const saveKey='bellisQuest.save.v1';
+const costumes=[
+ ['Classic',0,'🔔'],['Blossom',0,'🌸','Spring'],['Sun Hat',0,'☀️','Summer'],
+ ['Pumpkin',0,'🎃','Autumn'],['Snow Cap',0,'❄️','Winter'],
+ ['Cat Ears',12,'🐱'],['Chef',20,'🧁'],['Magician',32,'🎩'],['Royal',50,'👑']
+];
+const colors=[
+ ['Gold',0,...palettes.hero],['Mint',5,'#49dfa1','#15996d','#c2ffe8'],
+ ['Sky',5,'#54bcff','#2968ce','#caf4ff'],['Rose',5,'#ff83ae','#d33f76','#ffdfef'],
+ ['Lilac',8,'#bc90ff','#794aca','#ebdaff'],['Cherry',8,'#ff605a','#bb233f','#ffcbaf'],
+ ['Pearl',12,'#e9f6ff','#93afce','#ffffff'],['Midnight',15,'#6372af','#273264','#b9ceff']
+];
+let profile={wallet:0,costumes:0,colors:0,owned:[],run:null,difficulty:'normal'},canSave=true;
+try{
+ let data=JSON.parse(localStorage.getItem(saveKey));
+ if(data&&Array.isArray(data.owned)&&Number.isSafeInteger(data.wallet)&&data.wallet>=0){
+ Object.assign(profile,data);
+ if(!costumes[profile.costumes])profile.costumes=0;
+ if(!colors[profile.colors])profile.colors=0;
+ if(profile.run&&(!Number.isInteger(profile.run.stage)||profile.run.stage< -1||profile.run.stage>=stages.length))profile.run=null
+ }
+}catch{canSave=false}
+assist=profile.difficulty==='assist';hard=profile.difficulty==='hard';
+function saveProfile(){
+ try{localStorage.setItem(saveKey,JSON.stringify(profile));canSave=true}catch{canSave=false}
+}
+let credited=new Set(),practiceRun=false;
+function saveQuest(){
+ if(!practiceRun){
+ let used=[];
+ items.forEach((o,i)=>{if(o.used&&['silver','life'].includes(o.type))used.push(i)});
+ profile.run={stage,score,bank,lives,used,credited:[...credited],passed:trials.filter(q=>q.passed).length,flag:lands.some(p=>p.checkpoint&&p.active)}
+ }
+ saveProfile()
+}
+function continueQuest(){
+ let r=profile.run;
+ practiceRun=false;score=r.bank;lives=r.lives;level(r.stage);
+ score=r.score;credited=new Set(r.credited);
+ for(let i of r.used){
+ let o=items[i];if(!o||!['silver','life'].includes(o.type))continue;
+ o.used=true;if(o.type==='silver')got++
+ }
+ for(let q of trials.slice(0,r.passed)){
+ q.passed=true;spawn={x:q.target.x,y:q.target.y,z:q.target.z}
+ }
+ if(r.flag){
+ let flag=lands.find(p=>p.checkpoint);
+ flag.active=true;spawn=flagSpawn(flag)
+ }
+ respawn();cam={...spawn};pressed={};joy=[0,0];syncScreen()
+}
+function flagSpawn(p){return {x:p.x,z:p.z-(p.special==='prep'?8:1),y:p.y}}
+function saveNextLevel(){
+ if(practiceRun)return;
+ if(stage===stages.length-1)profile.completed=true;
+ profile.run=stage===stages.length-1?null:{stage:stage+1,bank:score,score,lives,used:[],credited:[],passed:0,flag:false};
+ saveProfile()
+}
 const powers={
  gravity:['Gravity','Walk on slopes and ladders'],auto:['Auto','Auto rings and ledge jumps'],
  god:['God','All five main powers'],
@@ -233,6 +343,7 @@ let ascent,homecoming,trials;
 let cameraZones=[],victory,ledges,objects3d,stage,lives,score,bank,got,total,mode,t=0,player,lands,items,enemies,decor,notes,fx,boss,spawn,cam,toast,toastTime,modeTime,pressed={},joy=[0,0],jumpBuffer=0,ringBuffer=0;
 function say(s){toast=s;toastTime=2.2}
 function level(n){
+ credited=new Set();
  trials=[];ascent=homecoming=null;cameraZones=[];victory=null;ledges=[];objects3d=[];hazardTime=0;stage=n;bank=score;got=0;t=0;lands=[];items=[];enemies=[];decor=[];notes=[];fx=[];boss=null;toastTime=0;
  function land(x,z,y,w,l,special='',belt=0){
  let p={x,z,y,w,l,special,belt};lands.push(p);return p
@@ -712,7 +823,7 @@ function checkTrial(q,p){
  if(!ready(q,p)||!q.jumped||(['wing','god'].includes(q.type)&&q.flaps<3)){
  retryTrial(q);return
  }
- q.passed=q.target.active=true;
+ q.passed=q.target.active=true;saveQuest();
  // Never send Belli back across a gap whose quiz bell is already spent.
  spawn={x:q.target.x,y:q.target.y,z:q.target.z};
  if(q.type==='god'){p.power=null;p.extra=0}
@@ -733,7 +844,14 @@ function lose(fall=false){
  let p=player;if(mode!=='play'||(!fall&&p.immune>0))return;
  p.hurt=.5;
  if(!fall&&absorbHit(p))return;
- if(!assist&&stage>=0)lives--;mode='lost';modeTime=0;p.fell=fall;p.walk=0;toastTime=0;fx=[];chord(330,247,165)
+ if(!assist&&stage>=0){
+ lives--;
+ if(lives)saveQuest();
+ else if(!practiceRun){
+ profile.run={stage,score:bank,bank,lives:3,used:[],credited:[...credited],passed:0,flag:false};saveProfile()
+ }
+ }
+ mode='lost';modeTime=0;p.fell=fall;p.walk=0;toastTime=0;fx=[];chord(330,247,165)
 }
 function hit(e){
  if(e.hurt>0||e.dead)return;
@@ -838,7 +956,7 @@ function update(dt){
  if(floor.special==='pass'&&!floor.active){checkTrial(floor.test,p);if(!floor.active)return}
  if(floor.gate&&!floor.checkpoint&&!floor.active){floor.active=true;chord(659,988)}
  if(floor.checkpoint&&spawn.z<floor.z){
- spawn={x:floor.x,z:floor.z-(floor.special==='prep'?8:1),y:floor.y};if(!floor.active){floor.active=true;say(floor.special==='prep'?'Checkpoint  •  Choose your bells!':'Checkpoint!');chord(523,784)}}
+ spawn=flagSpawn(floor);if(!floor.active){floor.active=true;saveQuest();say(floor.special==='prep'?'Checkpoint  •  Choose your bells!':'Checkpoint!');chord(523,784)}}
  }
  if(quiz&&p.y<quiz.base.y-2.3){retryTrial(quiz);return}
  p.air=p.ground?0:p.air+dt;
@@ -890,8 +1008,12 @@ function update(dt){
  }
  if(p.power==='god'&&['wing','triangle','echo','gravity','auto'].includes(o.type))continue;
  if(o.type==='platinum'){say('Press X or tap Ring!');continue}
- o.used=true;burst(o,chimes[o.type]?.color||'#fff');if(o.type==='silver'){score++;got++;if(score%25===0){lives++;say('25 silver bells  •  +1 Life!');chord(523,784,1047)}tone(784*[1,1.125,1.25,1.5,2][(score-1)%5])}
+ o.used=true;burst(o,chimes[o.type]?.color||'#fff');if(o.type==='silver'){
+ let id=items.indexOf(o);
+ if(!credited.has(id)){credited.add(id);profile.wallet++}
+ score++;got++;if(score%25===0){lives++;say('25 silver bells  •  +1 Life!');chord(523,784,1047)}tone(784*[1,1.125,1.25,1.5,2][(score-1)%5])}
  else{chord(659,784,1047);if(o.type==='life'){lives++;say('+1 Life!')}else equip(o.type)}
+ if(o.type==='silver'||o.type==='life')saveQuest()
  }
  for(let e of enemies){
  if(e.dead)continue;
@@ -1154,6 +1276,7 @@ function nearPlatinum(p){
  return items.find(o=>o.type==='platinum'&&dist(o,p)<ringReach(p)+.7&&abs(o.y-p.y)<3)
 }
 function startVictory(goal){
+ saveNextLevel();
  mode='celebrate';modeTime=0;toastTime=0;
  let p=player;
  victory={goal,final:stage===stages.length-1,note:0,choir:[],style:p.power==='god'?'wing':p.power||'classic',bank:0,strike:0,trail:[],start:{...p},camera:{...cam},yaw:Math.atan2(sin(p.turn),cos(p.turn))};
@@ -1558,11 +1681,12 @@ function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  }
 }
 const gold=['#ffce2f','#d97a12','#fff799'],pine=['#35c983','#199574','#13846b','#1baf76','#64dd8a','#8aee97'];
-function shell(type){
- return mesh('bell'+type,(lathe,ball,solid,vertex,face)=>{
+function shell(type,color=0){
+ return mesh('bell'+type+color,(lathe,ball,solid,vertex,face)=>{
  let bad=type==='boss'||type==='devil',hero=type==='hero',aura=type==='platinum',small=type==='fruit'||type==='flower'||type==='rose';
  let [a,b,h]=palettes[type]||({rose:['#ff82ac','#d04671','#ffd8e6'],flower:['#fff4e4','#efabd1','#fff']})[type]||gold;
- let stripe=hero?['#ffcb1b','#ffaf0b','#ee850d','#d67613',b,b,a,h,'#ffe472','#ffcb1b']:[a,a,b,b,b,b,a,h,h,a],n=hero||bad||aura?20:small?8:10;
+ if(hero)[a,b,h]=colors[color].slice(2);
+ let stripe=hero&&!color?['#ffcb1b','#ffaf0b','#ee850d','#d67613',b,b,a,h,'#ffe472','#ffcb1b']:[a,a,b,b,b,b,a,h,h,a],n=hero||bad||aura?20:small?8:10;
  lathe(0,0,0,[[-.37,0],[-.37,.45],[-.32,.5],[-.235,.5],[-.205,.426],[-.13,.366],[.1,.335],[.24,.289],[.337,.17],[.365,0]],
  [ink,b,stripe,h,b,stripe,stripe,stripe,h],n);
  if(!bad&&!small){
@@ -1714,15 +1838,62 @@ function blinkFrame(){
  let phase=t%4.9,d=min(abs(phase-1.95),abs(phase-4.27),abs(phase-4.54));
  return d<.048?2:d<.085?1:0
 }
-function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0){
- let key='actor'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
+function headwear(id){
+ return mesh('hat'+id,(lathe,ball,solid)=>{
+ const band=(h,r,paint)=>lathe(0,h,0,[[0,0],[0,r],[.066,r],[.066,0]],[ink,paint,paint],16);
+ const red='#ed4966',white='#fff9ec',yellow='#ffce41',green='#23a875';
+ if(id===1){
+ band(.263,.31,green);
+ for(let i=-2;i<=2;i++){
+ let a=i*.64,x=.31*sin(a),z=-.31*cos(a);
+ for(let j=0;j<5;j++)ball(x+.065*cos(tau*j/5),.36+.065*sin(tau*j/5),z,.054,.054,.046,i%2?white:'#ff82b2',6);
+ ball(x,.36,z-.04,.05,.05,.05,yellow,6)
+ }
+ }else if(id===2){
+ band(.26,.56,'#f0aa38');band(.31,.33,red);
+ lathe(0,.37,0,[[0,.32],[.17,.27],[.22,0]],['#ffe68d','#fff3ae'],16)
+ }else if(id===3){
+ for(let i=0;i<8;i++)ball(.2*cos(i*pi/4),.407,.2*sin(i*pi/4),.16,.19,.16,i%2?'#ff762a':'#ff9f25');
+ ball(0,.607,0,.058,.12,.06,green);
+ for(let d of [-1,1])solid([[.16*d,.402],[.04*d,.402],[.105*d,.49]],-.36,.03,ink,ink)
+ }else if(id===4){
+ lathe(0,.29,0,[[0,.33],[.19,.28],[.36,.05,.095]],['#dc3751',red],16);
+ band(.25,.365,white);ball(.095,.69,0,.107,.107,.107,white)
+ }else if(id===5){
+ for(let d of [-1,1]){
+ solid([[.11*d,.29],[.34*d,.18],[.38*d,.63]],-.13,.19,ink,'#495482');
+ solid([[.19*d,.31],[.305*d,.257],[.34*d,.51]],-.14,.01,'#ff98b8',ink)
+ }
+ }else if(id===6){
+ band(.28,.31,white);
+ for(let i=-1;i<=1;i++)ball(.193*i,.504-.042*abs(i),0,.2,.196,.29,i?'#e6f3ff':'white',10)
+ }else if(id===7){
+ band(.275,.44,ink);lathe(0,.33,0,[[0,.26],[.36,.32],[.36,0]],['#49347a',ink],16);band(.35,.28,red)
+ }else if(id===8){
+ band(.28,.34,yellow);
+ for(let i=0;i<8;i++){
+ let x=.287*sin(i*pi/4),z=.287*cos(i*pi/4);
+ lathe(x,.32,z,[[0,.126],[.26,0]],['#ffc328'],6);
+ ball(x,.59,z,.046,.046,.046,yellow,6)
+ }
+ ball(0,.355,-.37,.078,.091,.06,red)
+ }
+ })
+}
+function combineMesh(body,part){
+ return {...body,vertices:body.vertices.concat(part.vertices),faces:body.faces.concat(part.faces.map(f=>({...f,indices:f.indices.map(i=>i+body.vertices.length)})))}
+}
+function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=profile){
+ let key='actor'+look.colors+'-'+look.costumes+'-'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
  if(!meshes.has(key)){
- let body=triangle?triangleBody():shell('hero'),face=hurt?mesh('wince',(lathe,ball,solid)=>{
+ let body=triangle?triangleBody():shell('hero',look.colors),face=hurt?mesh('wince',(lathe,ball,solid)=>{
  for(let i of [-1,1])solid([[.19,.13],[.07,.064],[.19,-.002],[.19,.038],[.135,.064],[.19,.09]].map(([u,v])=>[u*i,v]),-.356,.024,ink,ink);
  ball(0,-.06,-.36,.055,.056,.03,ink)
  }):features('hero',blink,mouth);
  if(triangle)face={...face,vertices:face.vertices.map(([x,y,z])=>[x*.86,y-.054,z+.265])};
- meshes.set(key,{...body,vertices:body.vertices.concat(face.vertices),faces:body.faces.concat(face.faces.map(f=>({...f,indices:f.indices.map(i=>i+body.vertices.length)})))})
+ let actor=combineMesh(body,face);
+ if(look.costumes&&!triangle)actor=combineMesh(actor,headwear(look.costumes));
+ meshes.set(key,actor)
  }
  return meshes.get(key)
 }
@@ -2479,18 +2650,30 @@ function syncScreen(){
  let movie=mode==='intro'||mode==='home';$('skip').hidden=!movie;
  document.body.className=movie?'intro':title?'title':paused?'paused':mode==='celebrate'?'celebrate':'';
  $('menu').hidden=!title&&!paused;
- $('start').textContent=title?'Play':'Resume';
+ $('start').textContent=title?(profile.run?'Continue':'Play'):'Resume';
+ $('fresh').hidden=!title||!profile.run;
  let selected=assist?'assist':hard?'hard':'normal';
  for(let id of Object.keys(difficulties))$(id).setAttribute('aria-pressed',String(id===selected));
- $('help').textContent=difficulties[selected]
+ $('help').textContent=difficulties[selected];
+ if(title&&profile.completed)$('help').textContent='★ Quest complete • '+profile.wallet+' silver bells';
+ if(title&&profile.run){
+ let r=profile.run;
+ $('help').textContent=(canSave?'Saved':'This session')+' • '+(stages[r.stage]||'Tutorial')+' • '+r.lives+(r.lives===1?' life':' lives')
+ }
  }
 }
 function setDifficulty(id){
- assist=id==='assist';hard=id==='hard';
+ assist=id==='assist';hard=id==='hard';profile.difficulty=id;saveProfile();
  syncScreen();tone(assist?880:hard?330:523)
 }
+function newQuest(){
+ practiceRun=false;reset();saveQuest();mode='intro';cueIndex=0;syncScreen()
+}
+$('fresh').onclick=()=>{
+ if(confirm('Restart at the tutorial? Your silver bells, costumes and colors will stay.'))newQuest()
+};
 function begin(){
- if(mode==='title'){reset();mode='intro';cueIndex=0;syncScreen()}
+ if(mode==='title'){if(profile.run)continueQuest();else newQuest()}
  else if(mode==='pause')toggle()
 }
 // The outer wave marks the attack radius. Each ability has its own inner pattern.
@@ -2761,8 +2944,57 @@ function hud(){
 function toggle(){if(mode==='play')mode='pause';else if(mode==='pause')mode='play';pressed={};joy=[0,0];syncScreen()}
 function proceed(){
  if(mode==='title'||mode==='pause')return;
- if(modeTime>.28){if(mode==='clear')level(stage+1);else if(mode==='over'){score=bank;lives=3;level(stage)}else if(mode==='win'){reset();mode='title';syncScreen()}}
+ if(modeTime>.28){if(mode==='clear')level(stage+1);else if(mode==='over'){let earned=credited;score=bank;lives=3;level(stage);credited=earned}else if(mode==='win'){reset();mode='title';syncScreen()}}
 }
+const store=$('store');
+let category='costumes',selection=0;
+function preview(){
+ let original=c;
+ try{
+ c=$('preview').getContext('2d');c.clearRect(0,0,340,280);
+ titleView={cx:170,cy:246,k:1.14};
+ oval(170,245,86,13,'#20314c30');
+ let look={...profile,[category]:selection};
+ model(actorMesh(false,false,0,0,look),0,.91,0,1.58,-.22,.14);
+ for(let side of [-1,1])model(scenery('boot'),.36*side,.15,-.25,1.49,-.22)
+ }finally{titleView=null;c=original}
+}
+function renderShop(tab=category,i=profile[tab]){
+ category=tab;selection=i;
+ let list=tab==='colors'?colors:costumes;
+ let owned=n=>!list[n][1]||profile.owned.includes(tab+n);
+ let [name,price,,season]=list[i],wearing=profile[tab]===i;
+ $('balance').textContent=profile.wallet+' silver bells';
+ $('itemName').textContent=name;
+ $('detail').textContent=tab==='costumes'&&season?season+' • Free all year':owned(i)?'In your collection':price+' silver bells';
+ $('buy').disabled=wearing||(!owned(i)&&price>profile.wallet);
+ $('buy').textContent=wearing?'Equipped':owned(i)?'Equip':price>profile.wallet?'Need '+(price-profile.wallet)+' more':'Buy & equip';
+ $('saveInfo').textContent=canSave?'Saved on this browser • Mix any costume and color.':'Browser storage unavailable. Changes only last this session.';
+ for(let id of ['costumes','colors'])$(id).setAttribute('aria-pressed',String(tab===id));
+ let shelf=$('shelf');shelf.replaceChildren();
+ list.forEach(([label,cost,icon,season],n)=>{
+ let button=document.createElement('button'),mark=document.createElement(tab==='colors'?'i':'em');
+ if(tab==='colors')mark.style.background=icon;else mark.textContent=icon;
+ let text=document.createElement('span'),status=document.createElement('small');
+ text.textContent=label;
+ status.textContent=profile[tab]===n?'✓ Equipped':!cost?(season?season+' • ':'')+'Free':owned(n)?'Owned':cost+' bells';
+ text.append(status);button.append(mark,text);button.setAttribute('aria-pressed',String(n===i));
+ button.onclick=()=>{renderShop(tab,n);shelf.children[n].focus({preventScroll:true})};
+ shelf.append(button)
+ });
+ preview()
+}
+$('shop').onclick=()=>{renderShop('costumes');store.showModal();store.scrollTop=0};
+$('done').onclick=()=>store.close();
+for(let tab of ['costumes','colors'])$(tab).onclick=()=>renderShop(tab);
+$('buy').onclick=()=>{
+ let price=(category==='colors'?colors:costumes)[selection][1],key=category+selection;
+ if(price&&!profile.owned.includes(key)){
+ if(price>profile.wallet)return;
+ profile.wallet-=price;profile.owned.push(key)
+ }
+ profile[category]=selection;saveProfile();renderShop();chord(659,988)
+};
 $('start').onclick=()=>{begin();$('start').blur()};
 for(let id of Object.keys(difficulties))$(id).onclick=()=>{setDifficulty(id);$(id).blur()};
 $('skip').onclick=()=>mode==='home'?finishHome():finishOpening();
@@ -2777,7 +3009,7 @@ function openCourses(){
  let button=document.createElement('button'),number=document.createElement('span');
  number.textContent=i;button.append(number,name);
  button.onclick=()=>{
- courses.close();pressed={};joy=[0,0];lives=3;score=0;level(i-1);syncScreen()
+ courses.close();practiceRun=true;pressed={};joy=[0,0];lives=3;score=0;level(i-1);syncScreen()
  };
  $('choices').append(button)
  })
@@ -2813,6 +3045,7 @@ function act(code){
  else if(code==='KeyX')ringBuffer=.16
 }
 onkeydown=e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(store.open){if(e.code==='KeyQ'&&!e.repeat)toggleSound();return}
  if(courses.open){
  if(!e.repeat&&/^Digit[0-9]$/.test(e.code))$('choices').children[Number(e.code.slice(-1))].click();
  else if(!e.repeat&&e.code==='KeyL')closeCourses();
@@ -2834,5 +3067,5 @@ pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))moveStick(e)};
 pad.onlostpointercapture=()=>{joy=[0,0];$('stick').style.transform=''};
 let last=performance.now();
 function frame(now){let dt=min((mode==='intro'||mode==='home')?.25:finaleActive()?15:.08,(now-last)/1000);last=now;while(dt>0){update(min(dt,1/120));dt-=1/120}scene();hud();requestAnimationFrame(frame)}
-requestAnimationFrame(frame);
+syncScreen();requestAnimationFrame(frame);
 </script></body></html>

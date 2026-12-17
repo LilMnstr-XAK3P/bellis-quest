@@ -40,6 +40,17 @@ body.paused #menu small{color:inherit;font-size:12px;max-width:90%}
 @media(max-height:560px){#menu{bottom:2dvh;gap:7px}#menu #start,#menu button{height:35px;font-size:16px;width:186px;border-width:2px}#menu #start{height:40px;font-size:20px}#menu small{font-size:11px}body.paused #menu{top:46%}}
 body.intro footer,body.intro #touch,body.intro #pause{display:none}
 #skip{position:absolute;right:3vw;bottom:4vh;width:auto;height:40px;padding:0 19px;font-size:16px}
+#courses{background:#fff9e6;color:#20314c;border:4px solid;border-radius:26px;padding:16px;width:min(94vw,490px);max-height:94dvh;text-align:center;box-shadow:0 6px #20314c}
+#courses::backdrop{background:#152744aa}
+#courses h2{margin:0 0 6px;font-size:26px}
+#courses small{font-size:13px}
+#choices{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:15px 0}
+#courses button{width:100%;font-size:clamp(12px,3.5vw,16px);height:clamp(32px,10dvh,46px);border-radius:15px}
+#choices button{display:flex;gap:7px;padding:0 6px;text-align:left}
+#choices span{background:#20314c;color:#fff9e6;border-radius:50%;width:1.6em;line-height:1.6;text-align:center;flex:none}
+#courses button:is(:focus-visible,:hover),#back{background:#ffcf43}
+#courses,#courses *{touch-action:pan-y}
+@media(max-height:450px){#courses{padding:8px 12px}#courses h2{font-size:19px;margin:0}#choices{gap:6px;margin:7px 0}#courses button{height:29px;font-size:13px;border-width:2px}}
 </style></head><body class="title">
 <main>
 <section id="menu" aria-label="Game menu">
@@ -56,6 +67,12 @@ body.intro footer,body.intro #touch,body.intro #pause{display:none}
 <nav><button id="sound" aria-label="Mute all sounds" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24"><path d="M2 8h5l6-5v18l-6-5H2z"/><path id="waves" d="M16 8q4 4 0 8M19 4q8 8 0 16" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button><button id="pause" aria-label="Pause or resume"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button></nav>
 <footer><kbd>W A S D</kbd> or <kbd>← ↑ ↓ →</kbd><b>Move</b><kbd>Space</kbd><b>Jump</b><kbd>X</kbd> Ring</footer>
 <div id="touch"><div id="pad"><div id="stick"></div></div><div><button id="jump">Jump</button><button id="ring">Ring</button></div></div>
+<dialog id="courses" aria-labelledby="courseTitle">
+<h2 id="courseTitle">Level Select</h2>
+<small>Choose a level to start fresh with 3 lives.</small>
+<div id="choices"></div>
+<button id="back" autofocus>Back</button>
+</dialog>
 </main>
 <div id="credit"><strong>© 2026 Creative idea and design by Coolby. All rights reserved. Design, code and content may not be copied or reused without the author's permission.</strong></div>
 <script>
@@ -2749,7 +2766,39 @@ function proceed(){
 $('start').onclick=()=>{begin();$('start').blur()};
 for(let id of Object.keys(difficulties))$(id).onclick=()=>{setDifficulty(id);$(id).blur()};
 $('skip').onclick=()=>mode==='home'?finishHome():finishOpening();
+const courses=$('courses');
+let resumeAfterPicker=false,logoTaps=0,lastTap=0;
+function openCourses(){
+ if(!['title','play','pause'].includes(mode)||courses.open)return;
+ resumeAfterPicker=mode==='play';
+ if(resumeAfterPicker)toggle();
+ if(!$('choices').childElementCount){
+ ['Tutorial',...stages].forEach((name,i)=>{
+ let button=document.createElement('button'),number=document.createElement('span');
+ number.textContent=i;button.append(number,name);
+ button.onclick=()=>{
+ courses.close();pressed={};joy=[0,0];lives=3;score=0;level(i-1);syncScreen()
+ };
+ $('choices').append(button)
+ })
+ }
+ courses.showModal()
+}
+function closeCourses(){
+ courses.close();
+ if(resumeAfterPicker)toggle()
+}
+$('back').onclick=closeCourses;
+courses.oncancel=e=>{e.preventDefault();closeCourses()};
+canvas.onclick=e=>{
+ if(mode!=='title')return;
+ let k=min(H/760,W/650),dy=e.offsetY-H*.163;
+ if(abs(e.offsetX-W/2)>270*k||dy< -85*k||dy>135*k){logoTaps=0;return}
+ logoTaps=e.timeStamp-lastTap<800?logoTaps+1:1;lastTap=e.timeStamp;
+ if(logoTaps===5){logoTaps=0;openCourses()}
+};
 function act(code){
+ if(code==='KeyL'){openCourses();return}
  if(code==='KeyQ'){toggleSound();return}
  if(mode==='home'){if(['Escape','Space','Enter'].includes(code))finishHome();return}
  if(mode==='intro'){if(['Escape','Space','Enter'].includes(code))finishOpening();return}
@@ -2763,7 +2812,13 @@ function act(code){
  else if(code==='Space')jumpBuffer=.15;
  else if(code==='KeyX')ringBuffer=.16
 }
-onkeydown=e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault();unlock();pressed[e.code]=true;if(!e.repeat)act(e.code)};
+onkeydown=e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(courses.open){
+ if(!e.repeat&&/^Digit[0-9]$/.test(e.code))$('choices').children[Number(e.code.slice(-1))].click();
+ else if(!e.repeat&&e.code==='KeyL')closeCourses();
+ return
+ }
+ if(e.target.tagName==='BUTTON'&&(e.code==='Space'||e.code==='Enter'))return;if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault();unlock();pressed[e.code]=true;if(!e.repeat)act(e.code)};
 onkeyup=e=>pressed[e.code]=false;
 onblur=()=>{if(mode==='play')toggle();pressed={}};
 document.addEventListener('pointerdown',unlock);

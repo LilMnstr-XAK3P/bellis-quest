@@ -177,7 +177,7 @@ function sizeBell(p){return p.size>1?'big':p.size<1?'small':'normal'}
 function ringType(p){return p.power||(p.shield?'shield':sizeBell(p))}
 function startRing(p,radius){
  let effect=ringType(p),sound=chimes[effect];
- sound.notes.forEach((hz,i)=>tone(hz,effect==='big'?.86:.5,i*(effect==='echo'?.15:.066),.088/(1+i*.28)));
+ if(!hasMain(p,'auto'))sound.notes.forEach((hz,i)=>tone(hz,effect==='big'?.86:.5,i*(effect==='echo'?.15:.066),.088/(1+i*.28)));
  p.cd=.5;
  fx.push({...p,age:0,ring:radius,effect});
 }
@@ -827,8 +827,13 @@ function update(dt){
  p.air=p.ground?0:p.air+dt;
  if(p.y<cam.y-3.6&&!(floor&&(floor.drop||floor.special==='runout')&&p.y>=groundHeight(floor,p.z))){lose(true);return}
  followBelli(p,floor,dt);
- let radius=ringReach(p);
- if((ringBuffer>0||hasMain(p,'auto'))&&p.cd<=0&&p.y>=cam.y-2){
+ let radius=ringReach(p),auto=hasMain(p,'auto');
+ // A deliberate finish must work even just after an automatic pulse.
+ if(ringBuffer>0&&(auto||p.cd<=0)&&p.y>=cam.y-2){
+ let goal=nearPlatinum(p);
+ if(goal){startVictory(goal);return}
+ }
+ if((ringBuffer>0||auto)&&p.cd<=0&&p.y>=cam.y-2){
  ringBuffer=0;startRing(p,radius);
  if(quiz?.switch&&quiz.started&&!quiz.lit&&p.ground&&floor===quiz.base&&dist(p,quiz.switch)<=radius+.05){
  quiz.lit=true;burst(quiz.switch,'#75ffd2');chord(784,1047);say('Target lit! Jump across.')
@@ -839,8 +844,6 @@ function update(dt){
  }
  for(let e of enemies)if(dist(e,p)<radius+(e===boss?1:.35)&&abs(p.y-e.y)<3)hit(e);
  notes=notes.filter(o=>dist(o,p)>radius);
- for(let o of items)if(o.type==='platinum'&&dist(o,p)<radius+.7&&abs(o.y-p.y)<3){
- startVictory(o);return}
  }
  for(let o of objects3d){
  if(o.broken||abs(o.z-p.z)>2.6)continue;
@@ -914,11 +917,23 @@ function powerDance(p,f,dt){
  let {goal,style}=victory;
  let u=max(0,f-.68),home=goal.x-1.85;
  p.x=home;p.z=goal.z-1.3;p.y=goal.y;p.turn=p.walk=p.vy=p.air=p.land=0;p.ground=true;
- if(style==='auto'||style==='gravity'){
- let a=min(1,u/1.6);
- p.y=style==='gravity'?2.6*sin(pi*a):abs(sin(tau*u))*.5;
- p.turn=tau*smooth(a);victory.bank=style==='gravity'?tau*smooth(a):.2*sin(tau*u);
- for(let [beat] of finales[style])if(f>=beat&&f-dt<beat)fx.push({...p,age:0,ring:2.65,effect:style})
+ if(style==='gravity'){
+ // Flip upside down, hang weightless, then rotate back onto the island.
+ let rise=smooth(u/.59),fall=smooth((u-1.02)/.61),lift=rise-fall;
+ p.y+=(1.85-.7*(p.size-1))*lift;p.x-=.38*sin(tau*u/1.63)*lift;
+ p.ground=lift===0;p.air=.15;p.land=max(0,.21-abs(u-1.63));
+ victory.bank=pi*(rise+fall);
+ if(f>=2.31&&f-dt<2.31)fx.push({...p,age:0,ring:3,effect:'gravity'})
+ }else if(style==='auto'){
+ // Three clockwork hops, a spin and a final pink ripple on the downbeat.
+ let beat=min(3,max(0,(f-.7)*2)),step=beat%1,hop=4*step*(1-step);
+ p.y+=hop*(beat<2?.57:1.17);p.x-=.6*sin(pi*beat);
+ p.turn=tau*smooth(beat-2);p.walk=sin(pi*beat);victory.bank=.26*p.walk;
+ p.air=.15;p.ground=hop===0;p.vy=p.ground?0:5*(1-2*step);
+ p.land=max(0,.21-abs(f-2.2));
+ for(let [i,[when]] of finales.auto.entries())if(f>=when&&f-dt<when){
+ fx.push({...p,age:0,ring:1.5+.53*i,effect:'auto'})
+ }
  }else if(style==='wing'){
  // Swoop up, bank across the bell, then glide back onto the platform.
  let fly=min(1,u/1.52),arc=sin(pi*fly),side=sin(tau*fly)*arc;
@@ -960,7 +975,16 @@ function powerDance(p,f,dt){
  }
 }
 function victoryProps(p){
- if(victory.style==='wing'){
+ if(victory.style==='gravity'||victory.style==='auto'){
+ let u=modeTime-.68,open=smooth(u/.23)*(1-smooth((u-1.47)/.28));
+ if(open<=0)return;
+ let [a,b,k]=proj(p.x,p.y+.93*p.size,p.z);
+ for(let j=0;j<6;j++){
+ let angle=u*4+j*pi/3,r=k*(p.size+.36)*open;
+ if(victory.style==='gravity')star(a+r*cos(angle),b+r*sin(angle),k*.21*open,j%2?'#79dcff':'#fff');
+ else if(j%2===0)label(j?'♪':'♫',a+r*cos(angle),b+r*sin(angle),k*.45*open,'#ff91b2','#96204a',2)
+ }
+ }else if(victory.style==='wing'){
  for(let {x,y,z,born,d} of victory.trail){
  let age=modeTime-born;if(age>.78)continue;
  let [a,b,k]=proj(x+d*.42*age,y-1.7*age*age,z);
@@ -1109,6 +1133,9 @@ function finaleSky(f=modeTime){
  }
  c.restore()
 }
+function nearPlatinum(p){
+ return items.find(o=>o.type==='platinum'&&dist(o,p)<ringReach(p)+.7&&abs(o.y-p.y)<3)
+}
 function startVictory(goal){
  mode='celebrate';modeTime=0;toastTime=0;
  let p=player;
@@ -1131,13 +1158,13 @@ function updateVictory(dt){
  p.vy=7.75*(1-2*leap);p.land=max(0,.21-abs(f-1.52));
  if(victory.style!=='classic'&&f>=.68)powerDance(p,f,dt);
  let mix=(a,b)=>a+(b-a)*pan;
- let group=victory.style==='wing'||victory.style==='echo';
+ let group=['wing','echo','auto','gravity'].includes(victory.style);
  cam.x=mix(camera.x,goal.x-(group?1.17:.82));cam.z=mix(camera.z,goal.z-1.3);
  cam.y=mix(camera.y,goal.y);cam.rise=mix(camera.rise||0,0);
  orbit(mix(camera.pitch||0,-.29));
- let wide=victory.style==='wing'?.83:victory.style==='echo'?.88:1;
+ let wide=victory.style==='wing'?.83:group?.88:1;
  cam.zoom=mix(camera.zoom||1,min(1.79-.3*(p.size-1),W*(group?1.86-.49*(p.size-1):2.32)/F)*wide);
- cam.center=mix(camera.center??.47,victory.style==='wing'?.405:.345);
+ cam.center=mix(camera.center??.47,['wing','gravity'].includes(victory.style)?.405:.345);
  fx=fx.filter(o=>(o.age+=dt)<.45);
  if(p.power==='god')for(let [beat,effect] of [[.7,'triangle'],[1.46,'echo'],[1.92,'god']]){
  if(f>=beat&&f-dt<beat)fx.push({...p,age:0,ring:2.2,effect})
@@ -1746,11 +1773,12 @@ function drawBelli(p){
  for(let i of [-1,1]){
  let side=i*(.385+.13*jump),forward=.16+.23*cos(yaw)-.25*i*walk+.27*jump*i;
  let up=.15+.16*max(0,i*walk)+jump*(i>0?.21:.05);
- if(dead){
+ let flipping=celebrating&&victory.style==='gravity'&&modeTime<2.45;
+ if(dead||flipping){
  let u=side*cos(roll)-(up-.9)*sin(roll);
  up=.9+side*sin(roll)+(up-.9)*cos(roll);side=u
  }
- model(scenery('boot'),x+scale*(side*cos(yaw)+forward*sin(yaw)),y+scale*up,z+scale*(side*sin(yaw)-forward*cos(yaw)),1.49*scale,yaw,jump*i*.55)
+ model(scenery('boot'),x+scale*(side*cos(yaw)+forward*sin(yaw)),y+scale*up,z+scale*(side*sin(yaw)-forward*cos(yaw)),1.49*scale,yaw,jump*i*.55,flipping?roll:0)
  }
  model(actorMesh(hurt>0||dead,hasMain(p,'triangle')),x,y+lift,z,1.58*scale,yaw,tilt,roll,stretch,celebrating?victory.strike:0);
  wings(true);
@@ -2572,7 +2600,9 @@ function coach(h,s){
  let jump=touch?'Tap Jump':'Press Space',ring=touch?'Tap Ring':'Press X';
  let heading,tip;
  let trial=inTrial(p),trail=footing(p)?.trail;
- if(trial){
+ if(hasMain(p,'auto')&&nearPlatinum(p)){
+ heading='Platinum Bell';tip=ring+' to finish the level.'
+ }else if(trial){
  heading=trial.base.lesson[0];
  tip=!trial.started?'Take the bell before crossing.':trial.lit?'Target lit! Jump onto the striped island.':trial.absorbed?'Shield test complete. Jump to the far island.':trial.tip;
  if(trial.started&&['wing','god'].includes(trial.type)){

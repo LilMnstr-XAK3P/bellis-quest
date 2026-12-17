@@ -220,12 +220,16 @@ const costumes=[
  ['Pumpkin',0,'🎃','Autumn'],['Snow Cap',0,'❄️','Winter'],
  ['Cat Ears',12,'🐱'],['Chef',20,'🧁'],['Magician',32,'🎩'],['Royal',50,'👑']
 ];
+const rainbow=['#ff4662','#ff9633','#ffe349','#41dc85','#36bbff','#8062ff','#ea64dc'];
+const rainbowPaint=[...rainbow.slice(4),...rainbow,...rainbow.slice(0,4)];
 const colors=[
  ['Gold',0,...palettes.hero],['Mint',5,'#49dfa1','#15996d','#c2ffe8'],
  ['Sky',5,'#54bcff','#2968ce','#caf4ff'],['Rose',5,'#ff83ae','#d33f76','#ffdfef'],
  ['Lilac',8,'#bc90ff','#794aca','#ebdaff'],['Cherry',8,'#ff605a','#bb233f','#ffcbaf'],
- ['Pearl',12,'#e9f6ff','#93afce','#ffffff'],['Midnight',15,'#6372af','#273264','#b9ceff']
+ ['Pearl',12,'#e9f6ff','#93afce','#ffffff'],['Midnight',15,'#6372af','#273264','#b9ceff'],
+ ['Rainbow',0,rainbow[0],'#764ce4','#fff8bd']
 ];
+const rainbowId=colors.length-1;
 let profile={wallet:0,costumes:0,colors:0,owned:[],run:null,difficulty:'normal'},canSave=true;
 try{
  let data=JSON.parse(localStorage.getItem(saveKey));
@@ -1686,7 +1690,7 @@ function shell(type,color=0){
  let bad=type==='boss'||type==='devil',hero=type==='hero',aura=type==='platinum',small=type==='fruit'||type==='flower'||type==='rose';
  let [a,b,h]=palettes[type]||({rose:['#ff82ac','#d04671','#ffd8e6'],flower:['#fff4e4','#efabd1','#fff']})[type]||gold;
  if(hero)[a,b,h]=colors[color].slice(2);
- let stripe=hero&&!color?['#ffcb1b','#ffaf0b','#ee850d','#d67613',b,b,a,h,'#ffe472','#ffcb1b']:[a,a,b,b,b,b,a,h,h,a],n=hero||bad||aura?20:small?8:10;
+ let stripe=hero&&color===rainbowId?rainbowPaint:hero&&!color?['#ffcb1b','#ffaf0b','#ee850d','#d67613',b,b,a,h,'#ffe472','#ffcb1b']:[a,a,b,b,b,b,a,h,h,a],n=hero||bad||aura?20:small?8:10;
  lathe(0,0,0,[[-.37,0],[-.37,.45],[-.32,.5],[-.235,.5],[-.205,.426],[-.13,.366],[.1,.335],[.24,.289],[.337,.17],[.365,0]],
  [ink,b,stripe,h,b,stripe,stripe,stripe,h],n);
  if(!bad&&!small){
@@ -1803,10 +1807,11 @@ function scenery(type){
  })
 }
 // Sort facial geometry with the shell so the far eye disappears as Belli turns.
-function triangleBody(){
- if(meshes.has('instrument'))return meshes.get('instrument');
+function triangleBody(multi=false,hatted=false){
+ const key='instrument'+multi+hatted;
+ if(meshes.has(key))return meshes.get(key);
  let malletStart,malletEnd;
- let instrument=mesh('instrument',(lathe,ball,solid,vertex,face,vertexCount)=>{
+ let instrument=mesh(key,(lathe,ball,solid,vertex,face,vertexCount)=>{
  // Join short octagonal tubes around two bends, leaving the lower right open.
  function tube(a,b,r,colors){
  let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);
@@ -1822,15 +1827,26 @@ function triangleBody(){
  }
  const steel=['#325877','#84b7cf','#ecfdff','#a3dcf5','#416586','#8ad4ec','#ffffff','#9ad3f1'];
  let corner=[[-.47,-.34,0],[-.519,-.29,0],[-.5,-.22,0],[-.042,.49,0],[.01,.515,0],[.065,.473,0],[.49,-.19,0]];
- for(let i=1;i<corner.length;i++)tube(corner[i-1],corner[i],.061,steel);
- tube(corner[0],[.365,-.34,0],.061,steel);
- for(let [x,y,z] of corner.slice(0,-1))ball(x,y,z,.061,.061,.061,'#b0deef',6);
+ function bar(a,b){
+ if(!multi){tube(a,b,.061,steel);return}
+ let start=a;
+ for(let i=0;i<rainbow.length;i++){
+ let end=a.map((v,j)=>v+(b[j]-v)*(i+1)/rainbow.length);
+ tube(start,end,.061,[rainbow[i]]);start=end
+ }
+ }
+ for(let i=1;i<corner.length;i++){
+ if(i===3||i===6)bar(corner[i-1],corner[i]);
+ else tube(corner[i-1],corner[i],.061,steel)
+ }
+ bar(corner[0],[.365,-.34,0]);
+ for(let [x,y,z] of corner.slice(0,-1))ball(x,y,z,.061,.061,.061,multi?(y>0?'#ea64dc':'#ff4662'):'#b0deef',6);
  malletStart=vertexCount();
  tube([.39,-.23,-.115],[.705,.226,-.115],.022,steel);
  tube([.695,.211,-.115],[.786,.343,-.115],.045,['#be5922','#ffba27','#ffe174','#e27d24']);
  ball(.39,-.23,-.115,.042,.042,.042,'#49647b');
  malletEnd=vertexCount();
- for(let i of [-1,1])tube([0,.68,0],[i*.065,.48,0],.018,[ink]);
+ if(!hatted)for(let i of [-1,1])tube([0,.68,0],[i*.065,.48,0],.018,[ink]);
  })
  return Object.assign(instrument,{malletStart,malletEnd})
 }
@@ -1841,7 +1857,8 @@ function blinkFrame(){
 // Each costume has its own silhouette. The shared face sits on the front of the head.
 function costumeBody(id,color){
  return mesh('outfit'+id+'-'+color,(lathe,ball,solid,vertex,face)=>{
- const [,,a,b,h]=colors[color],paint=[a,a,b,b,b,b,a,h,h,a];
+ const [,,base,b,h]=colors[color],multi=color===rainbowId,a=multi?rainbow[0]:base;
+ const paint=multi?rainbowPaint:[a,a,b,b,b,b,a,h,h,a];
  const white='#fff9ec',ice='#bdd9ed',red='#ed3653',wine='#9b2448',gold='#ffcd39',leaf='#1dad75';
  function shape(rows,paints,n=16){lathe(0,0,0,rows,paints,n)}
  function band(y,r,t,c){shape([[y,0],[y,r],[y+t,r],[y+t,0]],[ink,c,c])}
@@ -1852,7 +1869,7 @@ function costumeBody(id,color){
  if(id===3){
  // Eight squash lobes wrap around a broad, flattened pumpkin.
  ball(0,0,0,.397,.353,.397,paint,16);
- around(8,(x,z,i)=>ball(.277*x,0,.277*z,.201,.355,.201,i%2?[a,b,b,a]:[a,b,a,h],10));
+ around(8,(x,z,i)=>ball(.277*x,0,.277*z,.201,.355,.201,multi?rainbow[[3,5,6,0,1,3,0,1][i]]:i%2?[a,b,b,a]:[a,b,a,h],10));
  for(let d of [-1,1])solid([[0,.29],[d*.34,.22],[d*.45,.32],[d*.28,.39]],-.115,.2,leaf,'#14734c');
  return
  }
@@ -1989,7 +2006,7 @@ function combineMesh(body,part){
 function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=profile){
  let key='actor'+look.colors+'-'+look.costumes+'-'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
  if(!meshes.has(key)){
- let body=triangle?triangleBody():look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
+ let body=triangle?triangleBody(look.colors===rainbowId,!!look.costumes):look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
  let face=hurt?mesh('wince',(lathe,ball,solid)=>{
  for(let i of [-1,1])solid([[.19,.13],[.07,.064],[.19,-.002],[.19,.038],[.135,.064],[.19,.09]].map(([u,v])=>[u*i,v]),-.356,.024,ink,ink);
  ball(0,-.06,-.36,.055,.056,.03,ink)
@@ -2000,7 +2017,20 @@ function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=pr
  face={...face,vertices:face.vertices.map(([x,y,z])=>[x,y+.02,z-depth])}
  }
  let actor=combineMesh(body,face);
- if(look.costumes&&!triangle)actor=combineMesh(actor,headwear(look.costumes));
+ if(look.costumes){
+ let hat=headwear(look.costumes);
+ if(triangle){
+ // Seat the brim at the instrument's apex, leaving the striker free.
+ let ears=look.costumes===5;
+ hat={...hat,vertices:hat.vertices.map(([x,y,z])=>[x*.78,.49+(y-.28)*.78,z*.78])};
+ if(look.costumes===3)hat=combineMesh(hat,mesh('pumpkinLeaves',(_,ball,solid)=>{
+ ball(0,.537,0,.14,.08,.108,'#ff8825');
+ for(let d of [-1,1])solid([[0,.53],[.16*d,.62],[.275*d,.579],[.134*d,.515]],-.05,.09,'#21ab63','#13754e')
+ }));
+ if(ears)hat=combineMesh(hat,mesh('earband',(lathe)=>lathe(0,.433,0,[[0,0],[0,.207],[.061,.207],[.061,0]],[ink],12)))
+ }
+ actor=combineMesh(actor,hat)
+ }
  meshes.set(key,actor)
  }
  return meshes.get(key)
@@ -3084,7 +3114,7 @@ function renderShop(tab=category,i=profile[tab]){
  let shelf=$('shelf');shelf.replaceChildren();
  list.forEach(([label,cost,icon,season],n)=>{
  let button=document.createElement('button'),mark=document.createElement(tab==='colors'?'i':'em');
- if(tab==='colors')mark.style.background=icon;else mark.textContent=icon;
+ if(tab==='colors')mark.style.background=n===rainbowId?'linear-gradient(120deg,'+rainbow.join(',')+')':icon;else mark.textContent=icon;
  let text=document.createElement('span'),status=document.createElement('small');
  text.textContent=label;
  status.textContent=profile[tab]===n?'✓ Equipped':!cost?(season?season+' • ':'')+'Free':owned(n)?'Owned':cost+' bells';

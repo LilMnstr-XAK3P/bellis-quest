@@ -218,7 +218,8 @@ const saveKey='bellisQuest.save.v1';
 const costumes=[
  ['Classic',0,'🔔'],['Blossom',0,'🌸','Spring'],['Sun Hat',0,'☀️','Summer'],
  ['Pumpkin',0,'🎃','Autumn'],['Snow Cap',0,'❄️','Winter'],
- ['Cat Ears',12,'🐱'],['Chef',20,'🧁'],['Magician',32,'🎩'],['Royal',50,'👑']
+ ['Cat Ears',12,'🐱'],['Chef',20,'🧁'],['Magician',32,'🎩'],['Royal',50,'👑'],
+ ['Realistic',30,'🔩'],['Smoothed',18,'🫧']
 ];
 const rainbow=['#ff4662','#ff9633','#ffe349','#41dc85','#36bbff','#8062ff','#ea64dc'];
 const rainbowPaint=[...rainbow.slice(4),...rainbow,...rainbow.slice(0,4)];
@@ -1669,6 +1670,72 @@ function mesh(id,build){
  build(lathe,ball,solid,vertex,face,()=>vertices.length);
  let m={vertices,faces};meshes.set(id,m);return m
 }
+// Share one continuous paint pattern across the shell polygons.
+const finishes=new Map();
+function finishPaint(m,px,py,width){
+ const {finish,colorId}=m,key=finish+'-'+colorId,metal=finish===9;
+ let tile=finishes.get(key);
+ if(!tile){
+ tile=document.createElement('canvas');tile.width=tile.height=256;
+ finishes.set(key,tile)
+ }
+ if(!tile.ready||colorId===rainbowId&&tile.hue!==liveRainbow[0]){
+ let ctx=tile.getContext('2d');
+ let linear=()=>ctx.createLinearGradient(0,0,256,0);
+ function coat(gradient,stops){
+ for(let [at,paint] of stops)gradient.addColorStop(at,paint);
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,256,256)
+ }
+ ctx.fillStyle=colors[colorId][2];ctx.fillRect(0,0,256,256);
+ if(colorId===rainbowId)coat(linear(),liveRainbow.map((v,i)=>[.13+i*.123,v]));
+ if(metal){
+ coat(linear(),[[0,'#261004c9'],[.13,'#441809ad'],[.19,'#ffebbc66'],[.235,'#fffcecfa'],[.28,'#fff3ce80'],[.39,'#481d1322'],[.57,'#3e1c1266'],[.68,'#230f06cd'],[.77,'#67310936'],[.85,'#fff6d6da'],[.94,'#3a1e0bcc'],[1,'#211414']]);
+ coat(ctx.createLinearGradient(0,0,0,256),[[0,'#33100999'],[.23,'#fffcdc55'],[.51,'#612c0811'],[.68,'#140a0559'],[.77,'#fff5d952'],[1,'#190c0566']]);
+ // Fine horizontal marks follow the turned metal.
+ for(let i=0;i<540;i++){
+ ctx.fillStyle=i%2?'#fff8dc24':'#260d061d';
+ ctx.fillRect((i*137)%256,(i*79)%257,13+i%72,.7)
+ }
+ }else{
+ coat(ctx.createRadialGradient(91,76,3,126,126,125),[[0,'#ffffffb5'],[.37,'#ffffff29'],[.6,'#ffffff00'],[.88,'#29205c66'],[1,'#160e42aa']]);
+ ctx.fillStyle='#ffffffbb';ctx.beginPath();ctx.ellipse(96,75,22,8,-.47,0,tau);ctx.fill();
+ ctx.beginPath();ctx.arc(124,64,4,0,tau);ctx.fill()
+ }
+ tile.ready=true;tile.hue=liveRainbow[0]
+ }
+ let pattern=c.createPattern(tile,'repeat');
+ pattern.setTransform(new DOMMatrix().translate(px-width/2,py-width/2).scale(width/256));
+ return pattern
+}
+function finishedBody(id){
+ return mesh('finish'+id,(lathe,ball,solid,vertex,face)=>{
+ const metal=id===9,body='surface',rim=metal?'#ffebac':'#fff9ff',groove=metal?'#603921':'#92abdd';
+ let rows=metal?
+ [[-.385,0],[-.385,.49],[-.36,.514],[-.33,.518],[-.312,.496],[-.302,.482],[-.29,.478],[-.275,.465],[-.265,.466],[-.245,.44],[-.19,.398],[-.1,.363],[.08,.325],[.177,.309],[.19,.317],[.206,.308],[.237,.295],[.285,.25],[.326,.176],[.347,.107],[.374,.104],[.374,0]]:
+ [[-.38,0],[-.38,.394],[-.372,.447],[-.35,.483],[-.315,.5],[-.275,.495],[-.234,.471],[-.2,.423],[-.157,.384],[-.096,.367],[.017,.354],[.11,.339],[.195,.312],[.262,.267],[.316,.203],[.352,.127],[.375,.055],[.378,0]];
+ let paints=rows.map(()=>body);
+ paints[0]=ink;
+ if(metal){for(let j of [1,5,13,19])paints[j]=groove;for(let j of [3,7,14,18])paints[j]=rim}
+ else paints[2]=rim;
+ lathe(0,0,0,rows,paints,36);
+ // Closed handle and clapper.
+ let handle=Array.from({length:20},(_,j)=>{
+ let angle=tau*j/20;
+ return Array.from({length:8},(_,k)=>{
+ let u=tau*k/8,r=.113+.036*cos(u);
+ return vertex(r*cos(angle),.453+r*sin(angle),.036*sin(u))
+ })
+ });
+ handle.forEach((row,j)=>{
+ let next=handle[(j+1)%handle.length];
+ for(let k=0;k<8;k++){
+ let v=(k+1)%8;
+ face([row[k],next[k],next[v],row[v]],k===5?rim:k===3?groove:body,true)
+ }
+ });
+ ball(0,-.386,0,.102,.112,.102,body,12)
+ })
+}
 function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  const a=cos(yaw),b=sin(yaw),d=cos(tilt),e=sin(tilt),f=cos(roll),g=sin(roll);
  let pts=m.vertices.map(([u,v,w],i)=>{
@@ -1680,6 +1747,11 @@ function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  v*=stretch;let xx=u*f-v*g,yy=u*g+v*f,zz=w*d+yy*e;
  return proj(x+scale*(xx*a-zz*b),y+scale*(yy*d-w*e),z+scale*(zz*a+xx*b))
  });
+ let surfacePaint;
+ if(m.finish){
+ let [px,py,k]=proj(x,y,z);
+ surfacePaint=finishPaint(m,px,py,max(1,k*scale*1.32))
+ }
  let queue=[];
  for(let face of m.faces){
  let ids=face.indices,A=pts[ids[0]],B=pts[ids[1]],C=pts[ids[2]],D=pts[ids[ids.length-1]];
@@ -1689,7 +1761,7 @@ function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  queue.sort((u,v)=>u[0]-v[0]);c.lineWidth=.65;
  for(let [,face] of queue){
  c.beginPath();for(let i of face.indices)c.lineTo(pts[i][0],pts[i][1]);
- c.closePath();c.fillStyle=c.strokeStyle=face.stripe===undefined?face.color:liveRainbow[face.stripe];c.fill();c.stroke()
+ c.closePath();c.fillStyle=c.strokeStyle=face.color==='surface'?surfacePaint:face.stripe===undefined?face.color:liveRainbow[face.stripe];c.fill();c.stroke()
  }
 }
 const gold=['#ffce2f','#d97a12','#fff799'],pine=['#35c983','#199574','#13846b','#1baf76','#64dd8a','#8aee97'];
@@ -1963,6 +2035,10 @@ function costumeBody(id,color){
 }
 function costumeBoot(id=profile.costumes){
  if(!id)return scenery('boot');
+ if(id>=9)return mesh('finishBoot'+id,(_,ball)=>{
+ ball(0,0,0,.164,.114,.21,id===9?['#975127','#512818','#482421','#bb6b36']:['#ff9250','#e55736','#ff7040','#ffa966'],16);
+ ball(0,-.06,0,.163,.05,.212,id===9?'#342125':'#fff6df',16)
+ });
  return mesh('shoes'+id,(_,ball)=>{
  let color=['','#199966','#2787bc','#754329','#bf2446','#fff6e5','#382b38','#3e276c','#d58d20'][id];
  ball(0,0,0,.158,.108,.21,color,9);
@@ -2016,7 +2092,8 @@ function combineMesh(body,part){
 function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=profile){
  let key='actor'+look.colors+'-'+look.costumes+'-'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
  if(!meshes.has(key)){
- let body=triangle?triangleBody(look.colors,!!look.costumes):look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
+ let finish=look.costumes>=9?look.costumes:0,hasHat=look.costumes&&!finish;
+ let body=triangle?triangleBody(look.colors,!!hasHat):finish?finishedBody(finish):look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
  let face=hurt?mesh('wince',(lathe,ball,solid)=>{
  for(let i of [-1,1])solid([[.19,.13],[.07,.064],[.19,-.002],[.19,.038],[.135,.064],[.19,.09]].map(([u,v])=>[u*i,v]),-.356,.024,ink,ink);
  ball(0,-.06,-.36,.055,.056,.03,ink)
@@ -2026,8 +2103,13 @@ function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=pr
  let depth=look.costumes===3?.144:[4,5].includes(look.costumes)?.025:.008;
  face={...face,vertices:face.vertices.map(([x,y,z])=>[x,y+.02,z-depth])}
  }
+ if(finish){
+ // Keep the instrument's striker, hanging cord and facial features independent.
+ if(triangle)body={...body,faces:body.faces.map(f=>f.indices[0]<body.malletStart?{...f,color:'surface'}:f)};
+ body={...body,finish,colorId:look.colors}
+ }
  let actor=combineMesh(body,face);
- if(look.costumes){
+ if(hasHat){
  let hat=headwear(look.costumes);
  if(triangle){
  // Seat the brim at the instrument's apex, leaving the striker free.

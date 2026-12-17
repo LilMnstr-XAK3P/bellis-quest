@@ -2,7 +2,9 @@
 
 [Play Belli’s Quest](https://lilmnstr-xak3p.github.io/dean-bell-game/)
 
-Help Belli cross nine sky courses, collect silver bells, and defeat Demon Bell. Ring the Platinum Bell at the end of each level to move on.
+Help Belli cross eleven sky courses, collect silver bells, and defeat Demon Bell. Ring the Platinum Bell at the end of each level to move on.
+
+Gravity Heights (level 9) focuses on slopes and Belladders. In Auto Alley (level 10), steer through automatic jumps and ring the Platinum Bell manually. Demon Bell awaits in level 11.
 
 ## Controls
 

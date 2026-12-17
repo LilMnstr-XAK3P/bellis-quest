@@ -205,7 +205,7 @@ function tone(n,len=.35,delay=0,g=.09){
  o.frequency.value=n;v.gain.setValueAtTime(g,a);v.gain.exponentialRampToValueAtTime(.0001,a+len);o.connect(v).connect(['intro','home'].includes(mode)?openingAudio():output);o.start(a);o.stop(a+len)
 }
 function chord(...ns){ns.forEach((n,i)=>tone(n,.64,i*.09))}
-const stages=['Chime Meadow','Breezy Beltway','Blossom Drift','Frost Chimes','Sunset Chorus','Clockwork Walk','Lantern Lake','Crumble Clouds','Demon’s Belfry'];
+const stages=['Chime Meadow','Breezy Beltway','Blossom Drift','Frost Chimes','Sunset Chorus','Clockwork Walk','Lantern Lake','Crumble Clouds','Gravity Heights','Auto Alley','Demon’s Belfry'];
 const AIR_JUMPS=3;
 let assist=false,hard=false,hazardTime=0;
 const difficulties={
@@ -219,7 +219,7 @@ const costumes=[
  ['Classic',0,'🔔'],['Blossom',0,'🌸','Spring'],['Sun Hat',0,'☀️','Summer'],
  ['Pumpkin',0,'🎃','Autumn'],['Snow Cap',0,'❄️','Winter'],
  ['Cat Ears',12,'🐱'],['Chef',20,'🧁'],['Magician',32,'🎩'],['Royal',50,'👑'],
- ['Realistic',30,'🔩'],['Smoothed',18,'🫧']
+ ['Realistic',30,'🔩'],['Smoothed',18,'✨'],['Bubble',15,'🫧']
 ];
 const rainbow=['#ff4662','#ff9633','#ffe349','#41dc85','#36bbff','#8062ff','#ea64dc'];
 const rainbowPaint=[...rainbow.slice(4),...rainbow,...rainbow.slice(0,4)];
@@ -239,11 +239,12 @@ function cycleRainbow(now){
  liveRainbow[i]='hsl('+hue+', 88%, 62%)'
  }
 }
-let profile={wallet:0,costumes:0,colors:0,owned:[],run:null,difficulty:'normal'},canSave=true;
+let profile={elevenCourses:true,wallet:0,costumes:0,colors:0,owned:[],run:null,difficulty:'normal'},canSave=true;
 try{
  let data=JSON.parse(localStorage.getItem(saveKey));
  if(data&&Array.isArray(data.owned)&&Number.isSafeInteger(data.wallet)&&data.wallet>=0){
  Object.assign(profile,data);
+ if(!data.elevenCourses&&profile.run?.stage===8)profile.run.stage=10;
  if(!costumes[profile.costumes])profile.costumes=0;
  if(!colors[profile.colors])profile.colors=0;
  if(profile.run&&(!Number.isInteger(profile.run.stage)||profile.run.stage< -1||profile.run.stage>=stages.length))profile.run=null
@@ -374,7 +375,58 @@ function level(n){
  coins(a,[0,1.7],[0,3.4],[0,5.1]);
  decor.push(object(a,'sign',3.25,2.6));
  function prop(p,type,x,z){let o=object(p,type,x,z);objects3d.push(o);return o}
- if(n>=0){
+ if(stage===8||stage===9){
+ // Teach the signature move, repeat it, then tighten the landings.
+ let climbing=stage===8,power=climbing?'gravity':'auto',z=8,y=0;
+ function pad(x,kind,l=8,w=8,gap=0){
+ z+=gap+l/2;
+ let p=land(x,z,y,w,l,kind);z+=l/2;
+ if(kind!=='end')coins(p,[0,-l*.29],[0,l*.29]);
+ if(kind==='check'||kind==='end')for(let d of [-1,1])prop(p,'lantern',d*(w/2-.65),2);
+ return p
+ }
+ function supply(p){
+ add(p,power,0,p===a?-.15:1);
+ add(p,'shield',-2.45,-1)
+ }
+ supply(a);
+ if(climbing){
+ function ramp(x,drop,w=8){
+ let p=pad(x,'incline',10,w);p.drop=drop;y-=drop
+ }
+ function tower(x,branch=false){
+ let base=pad(x,'ladder',9,9);
+ add(base,power,0,-.55);y+=6.4;
+ pad(x,branch?'summit':'landing',9,10)
+ }
+ function traverse(x,gap=2.6){
+ let p=pad(x,'ridge',9,9,gap);
+ add(p,power,0,0)
+ }
+ ramp(0,-5);tower(0);
+ ramp(0,5);pad(0,'runout');traverse(3);
+ ramp(3,-5,6);tower(3);traverse(0);
+ ramp(0,5,6);supply(pad(0,'check',12,12));
+ tower(0,true);ramp(0,5,6);pad(0,'runout');
+ traverse(-3,3.4);ramp(-3,-5,5);tower(-3);
+ ramp(-3,5,5);pad(-3,'runout');traverse(0,3.6);
+ ramp(0,-5,5);pad(0,'end',12,11)
+ }else{
+ // Every gap fits one running Auto jump. Turns require steering between pulses.
+ const rhythm=[0,0,2,5,3,0,-3,-5,-2,0,0,3,6,3,0,-3,-6,-3,0,3,0];
+ rhythm.forEach((x,i)=>{
+ let kind=i===9?'check':i===10?'summit':i===20?'end':'beat';
+ let p=pad(x,kind,kind==='beat'?7:12,kind==='beat'?(i<10?7:5.6):12,i<3?3.2:i%3===0?5.1:4.5);
+ if(kind==='check')supply(p);
+ if([2,6,11,15,18].includes(i))add(p,power,0,-.6);
+ if([1,4,7,12,14,16,19].includes(i))foe(p,0,.85,1.1);
+ if([5,13,17].includes(i)){p.fall=0;p.special='crumble'}
+ })
+ }
+ add(lands.at(-1),'platinum',0,1);
+ }else if(n>=0){
+ // Keep the original boss layout and save item indices.
+ if(stage===stages.length-1)n=8;
  function stock(p){
  add(p,'shield',-2.7,-2);
  add(p,(n+(p===a?0:1))%2?'small':'big',2.7,-2);
@@ -433,14 +485,14 @@ function level(n){
  let k=i-split;
  makeCurve(p,(k%2?sign:-sign)*(3.8+.18*n),kind==='light'?.64:1.42);
  coins(p,[0,-6],[0,-3],[0,0],[0,3],[0,6]);
- if(k===0)add(p,'auto',-1.75,-5);
- if(k===bends.length-1)add(p,'gravity',1.75,4);
+ if(k===0)add(p,'silver',-1.75,-5);
+ if(k===bends.length-1)add(p,'silver',1.75,4);
  continue
  }
  if(n===6||kind==='check'||kind==='end')for(let d of [-1,1])prop(p,'lantern',d*(w/2-.45),-2.6);
  if(['wall','gentle','steep'].includes(kind))continue;
- if(kind==='ladder')add(p,'gravity',-2.3,-2);
- if(kind==='join')add(p,'auto',2.55,-1.75);
+ if(kind==='ladder')add(p,'silver',-2.3,-2);
+ if(kind==='join')add(p,'silver',2.55,-1.75);
  if(['ladder','summit','join','runout','rapid'].includes(kind)){
  coins(p,[0,-2],[0,0],[0,2])
  }else if(kind==='spikes'){
@@ -589,7 +641,7 @@ function level(n){
  teach('retry','Death resets powers and enemies','Keep collected silver. Lose all lives to retry a level.');
  teach('difficulty','PAUSE to change difficulty','Assist gives endless lives. Hard speeds hazards.');
  teach('modes','Normal starts with three lives','No time limit. Speaker or Q mutes all sounds.');
- teach('boss','Demon Bell • level 9','RING to clear notes and hit him seven times.');
+ teach('boss','Demon Bell • level 11','RING to clear notes and hit him seven times.');
  let goal=teach('end','Ring the Platinum Bell','RING near the white bell to finish.',12);
  add(goal,'platinum',0,1.2);
  for(let p of lands)if(['crate','powers','combo','stars','retry','difficulty','modes','boss','view','runout','summit','join'].includes(p.special)&&p!==practice)coins(p,[0,-2.6],[0,2.6])
@@ -942,7 +994,7 @@ function update(dt){
  // Big Belli gets a little more hang time to clear the long gaps.
  let speed=p.ground?form(p).speed:form(p).air;
  p.x+=(dx/len*speed+(belt?belt.x*beltRate:0))*dt;p.z+=(dz/len*speed+(belt?belt.z*beltRate:0))*dt;
- if(prev?.drop===5&&p.ground&&!hasMain(p,'gravity'))p.z+=dt*11.5;
+ if(abs(prev?.drop)===5&&p.ground&&!hasMain(p,'gravity'))p.z+=dt*11.5*Math.sign(prev.drop);
  for(let q of lands){
  let block=q.rail&&!q.climbed?q.rail:q.gate&&!q.active?q.z+q.l/2-.4:null;
  if(block!==null&&p.z>block&&p.z<=block+1&&abs(p.x-q.x)<=q.w/2+.45*p.size)p.z=block
@@ -1162,7 +1214,7 @@ function victoryProps(p){
  }
  }
 }
-// The nine notes are also the launch cues for the nine course bells.
+// The nine notes are also the launch cues for the bell choir.
 const finalMelody=[523,659,784,880,784,988,1047,1175,1568];
 const finalScore=[
  [2.52,262],[2.52,523],[2.88,392],[3.2,494],
@@ -1480,10 +1532,11 @@ function poly(pts,a,b,w){line(pts.map(q=>proj(...q)),a,b,w)}
 function disk(x,y,z,r,a,b,w){
  let pts=[];for(let i=0;i<32;i++)pts.push([x+cos(i*pi/16)*r,y,z+sin(i*pi/16)*r]);poly(pts,a,b,w)
 }
+function sceneryIndex(){return stage===10?8:stage===9?2:stage===8?3:max(stage,0)}
 function sky(){
- let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,['#69c9f8','#889aff','#ff9fc1','#72b5ea','#f68463','#ed9764','#384697','#8a70db','#b3598e'][max(stage,0)]);g.addColorStop(.62,['#dafbff','#ffe5ef','#ffecd1','#ecfdff','#ffe3aa','#ffedac','#f6add3','#b4faff','#ffbf9e'][max(stage,0)]);g.addColorStop(1,'#fff8d8');c.fillStyle=g;c.fillRect(0,0,W,H);
+ let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,['#69c9f8','#889aff','#ff9fc1','#72b5ea','#f68463','#ed9764','#384697','#8a70db','#b3598e'][sceneryIndex()]);g.addColorStop(.62,['#dafbff','#ffe5ef','#ffecd1','#ecfdff','#ffe3aa','#ffedac','#f6add3','#b4faff','#ffbf9e'][sceneryIndex()]);g.addColorStop(1,'#fff8d8');c.fillStyle=g;c.fillRect(0,0,W,H);
  for(let j=0;j<2;j++){
- let a=j?['#88d9d7','#beb7eb','#e8a7b1','#a2cde8','#f9af75','#df9566','#7d71b0','#9d9cec','#cf819c'][max(stage,0)]:['#afe8ed','#d5caf4','#ffc8cb','#c5ebf7','#facd93','#efbc85','#ac96ce','#a9cde9','#f8bbab'][max(stage,0)];
+ let a=j?['#88d9d7','#beb7eb','#e8a7b1','#a2cde8','#f9af75','#df9566','#7d71b0','#9d9cec','#cf819c'][sceneryIndex()]:['#afe8ed','#d5caf4','#ffc8cb','#c5ebf7','#facd93','#efbc85','#ac96ce','#a9cde9','#f8bbab'][sceneryIndex()];
  for(let i=-6;i<20;i++){
  let x=(i*.235+j*.125)*H-cam.x*(3+j*3),y=H*(.26+.085*sin(8*i+j*2)+.145*j);
  at(x,y,H*.001,()=>{box(-158,0,316,780,158,a);oval(-72,80,18,28,'#ffffff35');oval(-102,126,9,13,'#ffffff35')})
@@ -1530,7 +1583,7 @@ function drawSlope(p){
  function pt(a,b,h=0){return [x+a,groundHeight(p,z+b)+h,z+b]}
  poly([pt(-u,-v),pt(u,-v),pt(u,-v,-1.1),pt(-u,-v,-1.1)],'#aa6064');
  for(let d of [-u,u])poly([pt(d,-v),pt(d,v),pt(d,v,-1),pt(d,-v,-1)],'#d47349');
- poly([pt(-u,-v),pt(u,-v),pt(u,v),pt(-u,v)],drop>2?'#ff9554':'#76d9a9',cream,2);
+ poly([pt(-u,-v),pt(u,-v),pt(u,v),pt(-u,v)],abs(drop)>2?'#ff9554':'#76d9a9',cream,2);
  for(let j=-3;j<=3;j+=2){
  for(let d of [-1,1])poly([pt(d*(u-.6),j),pt(d*u,j),pt(d*u,j+1),pt(d*(u-.6),j+1)],cream);
  poly([[-1.4,-.55],[0,.12],[1.4,-.55],[1.4,.04],[0,.71],[-1.4,.04]].map(([a,b])=>pt(a,j+b)),'#fff9bc')
@@ -1555,7 +1608,7 @@ function island(p){
  return
  }
  let bonus=p.trail;
- poly(pts.map((_,i)=>q(i,0)),bonus?'#ff95b5':['#78df93','#86e7bf','#ffc6c9','#def7ff','#ffcd79','#ffce80','#84e1ce','#cbafff','#f6b885'][max(stage,0)],'#c3f591',2);
+ poly(pts.map((_,i)=>q(i,0)),bonus?'#ff95b5':['#78df93','#86e7bf','#ffc6c9','#def7ff','#ffcd79','#ffce80','#84e1ce','#cbafff','#f6b885'][sceneryIndex()],'#c3f591',2);
  if(p.branch){
  let d=p.branch.dir;
  for(let j=0;j<2;j++)poly([[-.52,-.49],[0,0],[-.52,.49],[-.15,.49],[.38,0],[-.15,-.49]].map(([a,b])=>[x+d*(u-.51-j*.62+a),y+.01,z-1.25+b]),'#ff397d',cream,1.4)
@@ -1577,7 +1630,7 @@ function island(p){
  let X=x+(u-.3)*sin(i*78.4+z),Z=z+(v-.3)*sin(i*38.3);
  if(Z<cam.z-5)continue;
  let [sx,sy,k]=proj(X,y,Z);
- at(sx,sy,k,()=>{if(i%4)oval(0,0,.09,.036,i%2?'#ffffff50':'#228c7c36');else path('M-.13 0L-.18 -.13L0 -.05L.09 -.19L.08 0Z',['#4bc488','#40bda3','#ea8cae','#9dcdfa','#ec9859','#d88556','#52a6b0','#9376cd','#e99476'][max(stage,0)])})
+ at(sx,sy,k,()=>{if(i%4)oval(0,0,.09,.036,i%2?'#ffffff50':'#228c7c36');else path('M-.13 0L-.18 -.13L0 -.05L.09 -.19L.08 0Z',['#4bc488','#40bda3','#ea8cae','#9dcdfa','#ec9859','#d88556','#52a6b0','#9376cd','#e99476'][sceneryIndex()])})
  }
  if(p.special==='prep')for(let o of items){
  if(o.platform!==p||o.used||o.z<cam.z-5)continue;
@@ -1736,6 +1789,23 @@ function finishedBody(id){
  ball(0,-.386,0,.102,.112,.102,body,12)
  })
 }
+// Draw the thin film in one pass so overlapping transparent facets don't darken the sphere.
+function soapBubble(x,y,r,color){
+ if(r<.05)return;
+ c.save();c.translate(x,y);c.scale(r,r);
+ let tint=c.createLinearGradient(-1,-.6,1,.6);
+ let paints=color===rainbowId?liveRainbow:colors[color].slice(2);
+ paints.forEach((paint,i)=>tint.addColorStop(i/(paints.length-1),paint));
+ let film=c.createRadialGradient(0,0,.12,0,0,1);
+ for(let [stop,paint] of [[0,'#ffffff12'],[.65,'#affaff36'],[.83,'#79dcff83'],[.91,'#ffabeab0'],[.975,'#fffbd5ed'],[1,'#57acff']])film.addColorStop(stop,paint);
+ c.save();c.globalAlpha*=.52;oval(0,0,1,1,tint);c.restore();
+ oval(0,0,1,1,film,'#477acc',.024);
+ c.lineCap='round';
+ for(let [angle,span,width,paint] of [[3.63,.78,.096,'white'],[4.55,.14,.066,'white'],[.28,.83,.06,'#fff4ab'],[1.36,.85,.039,'#f5ffff']]){
+ c.beginPath();c.arc(0,0,.815,angle,angle+span);c.strokeStyle=paint;c.lineWidth=width;c.stroke()
+ }
+ oval(-.41,-.56,.087,.063,'white');c.restore()
+}
 function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  const a=cos(yaw),b=sin(yaw),d=cos(tilt),e=sin(tilt),f=cos(roll),g=sin(roll);
  let pts=m.vertices.map(([u,v,w],i)=>{
@@ -1747,6 +1817,14 @@ function model(m,x,y,z,scale=1,yaw=0,tilt=0,roll=0,stretch=1,strike=0){
  v*=stretch;let xx=u*f-v*g,yy=u*g+v*f,zz=w*d+yy*e;
  return proj(x+scale*(xx*a-zz*b),y+scale*(yy*d-w*e),z+scale*(zz*a+xx*b))
  });
+ if(m.bubble){
+ let [px,py,k]=proj(x,y,z),r=k*scale*(m.instrument?.637:.491);
+ soapBubble(px,py,r,m.colorId);
+ for(let j=0;j<3;j++){
+ let phase=t*1.6+j*2.09,side=j===1?-1:1;
+ soapBubble(px+side*r*(.93+.17*sin(phase)),py-r*(.55+j*.24+.12*cos(phase)),r*(.14+.04*j),m.colorId)
+ }
+ }
  let surfacePaint;
  if(m.finish){
  let [px,py,k]=proj(x,y,z);
@@ -1866,7 +1944,7 @@ function scenery(type){
  return
  }
  if(type==='tree'){
- let leaf=[pine,['#36b99c','#1c8b86','#177774','#198e88','#66dcb2','#88f3bd'],['#f5879f','#bc4c80','#ce5080','#e36c91','#ffacac','#ffbfb1'],['#8bddeb','#4e9abc','#498bb4','#6ab8d3','#adf2f2','#fff'],['#ffab42','#ce513f','#d96e37','#e97a37','#ffd654','#fff495'],['#f8b647','#c75930','#af4832','#e47443','#ffcc7c','#ffea90'],['#8c73e2','#4f54a7','#5e549e','#7861ae','#cb8ae9','#efa9ed'],pine,['#b580ce','#67467a','#75478e','#9863b1','#e099cb','#fcaede']][max(stage,0)];
+ let leaf=[pine,['#36b99c','#1c8b86','#177774','#198e88','#66dcb2','#88f3bd'],['#f5879f','#bc4c80','#ce5080','#e36c91','#ffacac','#ffbfb1'],['#8bddeb','#4e9abc','#498bb4','#6ab8d3','#adf2f2','#fff'],['#ffab42','#ce513f','#d96e37','#e97a37','#ffd654','#fff495'],['#f8b647','#c75930','#af4832','#e47443','#ffcc7c','#ffea90'],['#8c73e2','#4f54a7','#5e549e','#7861ae','#cb8ae9','#efa9ed'],pine,['#b580ce','#67467a','#75478e','#9863b1','#e099cb','#fcaede']][sceneryIndex()];
  lathe(0,0,0,[[0,.56],[.45,.33],[2.56,.235]],[['#ae6347','#814047','#63374a','#d98655']],7);
  for(let i of [-1,1])ball(i*.85,2.48,0,.91,.91,.88,leaf,7);
  ball(0,2.72,-.26,1.22,1.14,1.16,leaf,9);ball(0,3.49,.04,1.06,1,1.04,leaf,8)
@@ -2035,6 +2113,10 @@ function costumeBody(id,color){
 }
 function costumeBoot(id=profile.costumes){
  if(!id)return scenery('boot');
+ if(id===11)return mesh('bubbleShoes',(_,ball)=>{
+ ball(0,0,0,.153,.119,.19,['#c4feff','#8ed6ff','#bbaaff','#ffbded'],12);
+ ball(-.044,.056,-.15,.041,.027,.024,'white')
+ });
  if(id>=9)return mesh('finishBoot'+id,(_,ball)=>{
  ball(0,0,0,.164,.114,.21,id===9?['#975127','#512818','#482421','#bb6b36']:['#ff9250','#e55736','#ff7040','#ffa966'],16);
  ball(0,-.06,0,.163,.05,.212,id===9?'#342125':'#fff6df',16)
@@ -2092,8 +2174,8 @@ function combineMesh(body,part){
 function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=profile){
  let key='actor'+look.colors+'-'+look.costumes+'-'+Number(triangle)+Number(hurt)+blink+'-'+mouth;
  if(!meshes.has(key)){
- let finish=look.costumes>=9?look.costumes:0,hasHat=look.costumes&&!finish;
- let body=triangle?triangleBody(look.colors,!!hasHat):finish?finishedBody(finish):look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
+ let bubble=look.costumes===11,finish=look.costumes>=9&&!bubble?look.costumes:0,hasHat=look.costumes&&!finish&&!bubble;
+ let body=triangle?triangleBody(look.colors,!!hasHat):bubble?{vertices:[],faces:[]}:finish?finishedBody(finish):look.costumes?costumeBody(look.costumes,look.colors):shell('hero',look.colors);
  let face=hurt?mesh('wince',(lathe,ball,solid)=>{
  for(let i of [-1,1])solid([[.19,.13],[.07,.064],[.19,-.002],[.19,.038],[.135,.064],[.19,.09]].map(([u,v])=>[u*i,v]),-.356,.024,ink,ink);
  ball(0,-.06,-.36,.055,.056,.03,ink)
@@ -2107,6 +2189,10 @@ function actorMesh(hurt,triangle=false,blink=hurt?0:blinkFrame(),mouth=0,look=pr
  // Keep the instrument's striker, hanging cord and facial features independent.
  if(triangle)body={...body,faces:body.faces.map(f=>f.indices[0]<body.malletStart?{...f,color:'surface'}:f)};
  body={...body,finish,colorId:look.colors}
+ }
+ if(bubble){
+ if(!triangle)face={...face,vertices:face.vertices.map(([x,y,z])=>[x,y,z-.105])};
+ body={...body,bubble:true,instrument:triangle,colorId:look.colors}
  }
  let actor=combineMesh(body,face);
  if(hasHat){
@@ -3051,7 +3137,7 @@ function coach(h,s){
  }else if(trail){
  heading='Life Bell route';
  let q=footing(p);
- tip=q.trap==='crack'?'Cracked tile! Jump before it falls.':q.trap==='roller'?'Jump over the moving bell.':q.trap==='spikes'?'Jump the spike row.':(stage===8?'Follow the arrows to the boss deck.':'Follow the arrows to the Platinum Bell.')
+ tip=q.trap==='crack'?'Cracked tile! Jump before it falls.':q.trap==='roller'?'Jump over the moving bell.':q.trap==='spikes'?'Jump the spike row.':(stage===stages.length-1?'Follow the arrows to the boss deck.':'Follow the arrows to the Platinum Bell.')
  }else if(p.power==='god'&&toastTime>0&&toast.startsWith('God Bell')){
  heading='God Bell collected!';
  tip='High jumps, wings, wide auto rings and slope grip.'
@@ -3072,7 +3158,11 @@ function coach(h,s){
  }else if(here.branch&&abs(p.x-here.x)>3||['step','prize'].includes(surface(p.x,p.z)?.special)){
  heading='Life Bell route';tip='The pink path has traps. Follow its white arrows.'
  }else if(stage>=0){
- if(here.belt?.speed>10){heading='Express belt';tip='Jump to break free of the current.'}
+ if(stage===8&&(here===lands[0]||here.special==='ridge'||here.drop<0)){
+ heading='Gravity Heights';tip='Take Gravity to walk up the orange slopes.'
+ }else if(stage===9&&(here===lands[0]||here.checkpoint||!p.power)){
+ heading='Auto Alley';tip='Run to the edge. Steer as Auto jumps and rings.'
+ }else if(here.belt?.speed>10){heading='Express belt';tip='Jump to break free of the current.'}
  else if(here.drop===5){heading='Steep slope';tip=hasMain(p,'gravity')?'Gravity Bell • move freely.':'Steer as you slide downhill.'}
  else return false
  }else{
@@ -3130,7 +3220,7 @@ function hud(){
  at(W/2,cy,compact?.78:s,()=>{
  panel(-139,0,278,48,24);box(-131,6,50,36,18,hard?'#ff847a':'#ffcb40',ink,2);
  
- label(stage<0?'♪':'0'+(stage+1),-106,hard?19:25,hard?17:20);
+ label(stage<0?'♪':String(stage+1).padStart(2,'0'),-106,hard?19:25,hard?17:20);
  if(hard)label('HARD',-106,34,11);
  label(stage<0?'Tutorial':stages[stage],25,25,21);
  let progress=max(0,min(1,player.z/lands[lands.length-1].z));
@@ -3283,7 +3373,8 @@ function act(code){
 onkeydown=e=>{if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(store.open){if(e.code==='KeyQ'&&!e.repeat)toggleSound();return}
  if(courses.open){
- if(!e.repeat&&/^Digit[0-9]$/.test(e.code))$('choices').children[Number(e.code.slice(-1))].click();
+ if(!e.repeat&&['Minus','Equal'].includes(e.code))$('choices').children[e.code==='Minus'?10:11].click();
+ else if(!e.repeat&&/^Digit[0-9]$/.test(e.code))$('choices').children[Number(e.code.slice(-1))].click();
  else if(!e.repeat&&e.code==='KeyL')closeCourses();
  return
  }
@@ -3306,7 +3397,7 @@ function frame(now){let dt=min((mode==='intro'||mode==='home')?.25:finaleActive(
  let rainbowPreview=store.open&&(category==='colors'?selection:profile.colors)===rainbowId;
  if(profile.colors===rainbowId||rainbowPreview)cycleRainbow(now);
  scene();hud();
- if(rainbowPreview)preview();
+ if(rainbowPreview||store.open&&(category==='costumes'?selection:profile.costumes)===11)preview();
  requestAnimationFrame(frame)
 }
 syncScreen();requestAnimationFrame(frame);

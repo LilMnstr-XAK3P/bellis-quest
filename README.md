@@ -1,6 +1,6 @@
 # Belli’s Quest
 
-[Play Belli’s Quest](https://lilmnstr-xak3p.github.io/dean-bell-game/)
+[Play Belli’s Quest](https://lilmnstr-xak3p.github.io/bellis-quest/)
 
 Help Belli cross eleven sky courses, collect silver bells, and defeat Demon Bell. Ring the Platinum Bell at the end of each level to move on.
 
